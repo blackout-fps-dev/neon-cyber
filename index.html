@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="نظام إدارة نت كافيه: أجهزة وجلسات ووقت وألعاب وكافيتريا وخزنة وتقرير يومي.">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -212,7 +213,7 @@ body{
   color:var(--neon);line-height:1.1;text-shadow:0 0 30px rgba(34,211,238,.35)}
 .timer.due .val{color:var(--amber);text-shadow:0 0 30px rgba(245,165,36,.3)}
 .timer .sub{font-size:11.5px;font-weight:700;color:var(--ink-3);margin-top:2px}
-.pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;padding:3px 11px;border-radius:99px;white-space:nowrap;
   border:1px solid var(--line);background:var(--neon-dim);color:var(--neon-2)}
 .pill.amber{border-color:rgba(245,165,36,.4);background:rgba(245,165,36,.12);color:var(--amber)}
 
@@ -323,6 +324,10 @@ const hmsShort = (ms) => {
   return h > 0 ? `${h} س ${pad2(m)} د` : `${m} د`;
 };
 const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+const pkgLabel = (mins) => {
+  const p = PACKAGES.find((x) => x.minutes === mins);
+  return p ? p.label : hmsShort(mins * 60000);
+};
 
 /* ---------------- state ---------------- */
 let state;
@@ -522,12 +527,12 @@ function pcCard(pc) {
     : fmtMoney(billTotal(s));
   const label = st === 'run'
     ? (s.mode === 'package' ? 'متبقي' : 'وقت مفتوح')
-    : (s.reason === 'timeout' ? 'خلص الوقت' : 'جاهز للمحاسبة');
+    : hmsShort(elapsedMs(s));
   return `<button class="pc ${st}" onclick="openPC('${pc.id}')">
     <div class="pc-top"><span class="pc-num">${pc.name}</span><span class="pc-state">${st === 'run' ? 'شغال' : 'محاسبة'}</span></div>
     <div class="pc-who">${esc(s.customer)}</div>
     <div class="pc-time" id="t-${pc.id}">${big}</div>
-    <div class="pc-meta"><span>${label}</span><span class="price" id="c-${pc.id}">${fmtMoney(billTotal(s))}</span></div>
+    <div class="pc-meta"><span>${label}</span>${st === 'run' ? `<span class="price" id="c-${pc.id}">${fmtMoney(billTotal(s))}</span>` : `<span class="price">فاتورة</span>`}</div>
     <div class="pc-bar"><i id="b-${pc.id}" style="width:${barPct(s)}%"></i></div>
     ${g ? `<div class="pc-game">${g.icon} ${g.name}</div>` : ''}
   </button>`;
@@ -563,7 +568,7 @@ function cafeView() {
 
 function drawerView() {
   const bal = drawerBalance();
-  const ins = state.drawer.filter((d) => d.dir === 'in').reduce((s, d) => s + d.amount, 0);
+  const ins = state.drawer.filter((d) => d.dir === 'in' && d.cat !== 'opening').reduce((s, d) => s + d.amount, 0);
   const outs = state.drawer.filter((d) => d.dir === 'out').reduce((s, d) => s + d.amount, 0);
   const items = [...state.drawer].sort((a, b) => b.at - a.at).map((d) => `
     <div class="row">
@@ -576,7 +581,7 @@ function drawerView() {
   <div class="card">
     <h3>رصيد الخزنة الآن</h3>
     <div class="big" style="color:var(--neon)">${fmtMoney(bal)}</div>
-    <div class="kv"><span>داخل</span><b style="color:var(--green)">+${fmtMoney(ins)}</b></div>
+    <div class="kv"><span>داخل النهاردة (من الجلسات)</span><b style="color:var(--green)">+${fmtMoney(ins)}</b></div>
     <div class="kv"><span>خارج</span><b style="color:var(--red)">−${fmtMoney(outs)}</b></div>
     <div class="kv"><span>رصيد افتتاحي</span><b>${fmtMoney(state.shift.openingCash)}</b></div>
     <div class="btnrow"><button class="btn wide" onclick="openExpense()">تسجيل مصروف</button></div>
@@ -707,7 +712,7 @@ function pcSheet(pcId) {
 
   const timerBlock = st === 'running'
     ? (s.mode === 'package'
-        ? `<div class="timer ${remainingMs(s) < 600000 ? 'due' : ''}"><div class="lbl">الوقت المتبقي</div><div class="val" id="sh-timer">${hms(remainingMs(s))}</div><div class="sub">من ${hmsShort(s.minutes * 60000)} باقة · بدأ ${clockText(s.startedAt)}</div></div>`
+        ? `<div class="timer ${remainingMs(s) < 600000 ? 'due' : ''}"><div class="lbl">الوقت المتبقي</div><div class="val" id="sh-timer">${hms(remainingMs(s))}</div><div class="sub">باقة ${pkgLabel(s.minutes)} · بدأ ${clockText(s.startedAt)}</div></div>`
         : `<div class="timer"><div class="lbl">الوقت المنقضي</div><div class="val" id="sh-timer">${hms(elapsedMs(s))}</div><div class="sub">وقت مفتوح · بدأ ${clockText(s.startedAt)}</div></div>`)
     : `<div class="timer due"><div class="lbl">${s.reason === 'timeout' ? 'خلص الوقت' : 'الجلسة خلصت'}</div><div class="val">${hmsShort(elapsedMs(s))}</div><div class="sub">جاهز للمحاسبة</div></div>`;
 
@@ -991,6 +996,13 @@ load();
 render();
 setInterval(tick, 1000);
 
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
 </script>
 </body>
 </html>
