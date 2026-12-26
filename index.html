@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نيون سايبر — نظام إدارة النت كافيه</title>
+<meta name="theme-color" content="#05070b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="نظام إدارة نت كافيه: أجهزة وجلسات ووقت وألعاب وكافيتريا وخزنة وتقرير يومي.">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* NEON CYBER — net cafe system. Black base, neon blue accents. */
+:root{
+  --bg:#05070b;
+  --panel:#0b1119;
+  --panel-2:#0e1621;
+  --line:rgba(34,211,238,.14);
+  --line-2:rgba(34,211,238,.34);
+  --neon:#22d3ee;
+  --neon-2:#7cf7ff;
+  --neon-dim:rgba(34,211,238,.10);
+  --ink:#e8f4fa;
+  --ink-2:#8ea6b4;
+  --ink-3:#5d7482;
+  --amber:#f5a524;
+  --red:#f2555a;
+  --green:#34d399;
+  --r:16px;
+  --shadow:0 18px 40px -24px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Cairo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:15px;
+  line-height:1.55;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+.glow-a,.glow-b{position:fixed;pointer-events:none;z-index:0;filter:blur(70px);opacity:.55}
+.glow-a{width:340px;height:340px;top:-140px;right:-90px;background:radial-gradient(circle,rgba(34,211,238,.30),transparent 70%)}
+.glow-b{width:320px;height:320px;bottom:-160px;left:-110px;background:radial-gradient(circle,rgba(34,211,238,.16),transparent 70%)}
+#app{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:0 14px 104px}
+
+/* ---------- header ---------- */
+.hdr{position:sticky;top:0;z-index:20;margin:0 -14px 14px;padding:12px 14px 10px;
+  background:linear-gradient(180deg,rgba(5,7,11,.96),rgba(5,7,11,.78));
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hdr-top{display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;
+  background:linear-gradient(160deg,rgba(34,211,238,.22),rgba(34,211,238,.04));
+  border:1px solid var(--line-2);box-shadow:0 0 22px rgba(34,211,238,.22) inset}
+.logo svg{width:20px;height:20px;stroke:var(--neon);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand h1{margin:0;font-size:16px;font-weight:800;letter-spacing:.2px;line-height:1.1}
+.brand small{display:block;color:var(--ink-3);font-size:11px;font-weight:600;margin-top:2px}
+.hdr-spacer{flex:1}
+.clock{text-align:left;font-variant-numeric:tabular-nums}
+.clock b{display:block;font-size:15px;font-weight:800;color:var(--ink)}
+.clock span{font-size:10.5px;color:var(--ink-3);font-weight:700}
+.shift{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11.5px;color:var(--ink-2);font-weight:700}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+.shift .sep{color:var(--ink-3)}
+.shift .money{margin-inline-start:auto;color:var(--neon);font-weight:800;font-variant-numeric:tabular-nums}
+
+/* ---------- stats strip ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:9px 8px;text-align:center}
+.stat b{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:10px;color:var(--ink-3);font-weight:700}
+.stat.on b{color:var(--neon)}
+.stat.free b{color:var(--ink-2)}
+.stat.due b{color:var(--amber)}
+.stat.cash b{color:var(--green)}
+
+/* ---------- section head ---------- */
+.sect{display:flex;align-items:center;gap:8px;margin:16px 0 10px}
+.sect h2{margin:0;font-size:13px;font-weight:800;color:var(--ink-2);letter-spacing:.3px}
+.sect .ln{flex:1;height:1px;background:var(--line)}
+.sect .tag{font-size:10.5px;font-weight:800;color:var(--neon);background:var(--neon-dim);
+  border:1px solid var(--line);padding:2px 8px;border-radius:99px}
+
+/* ---------- pc grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:860px){.grid{grid-template-columns:repeat(4,1fr)}}
+.pc{position:relative;text-align:right;font:inherit;color:inherit;cursor:pointer;
+  background:linear-gradient(180deg,var(--panel-2),#080d14);
+  border:1px solid var(--line);border-radius:var(--r);padding:11px 12px 12px;
+  transition:transform .12s ease,border-color .15s ease,box-shadow .15s ease;overflow:hidden}
+.pc:active{transform:scale(.985)}
+.pc::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 80% at 100% 0%,rgba(34,211,238,.10),transparent 60%);opacity:0;transition:opacity .2s}
+.pc.run{border-color:var(--line-2);box-shadow:0 0 26px -10px rgba(34,211,238,.55)}
+.pc.run::after{opacity:1}
+.pc.due{border-color:rgba(245,165,36,.42);box-shadow:0 0 26px -12px rgba(245,165,36,.55)}
+.pc.due::after{background:radial-gradient(120% 80% at 100% 0%,rgba(245,165,36,.12),transparent 60%);opacity:1}
+.pc-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.pc-num{font-size:15px;font-weight:800;letter-spacing:.4px;color:var(--ink)}
+.pc-state{margin-inline-start:auto;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px;
+  border:1px solid var(--line);color:var(--ink-3);background:rgba(255,255,255,.02)}
+.pc.run .pc-state{color:var(--neon);border-color:var(--line-2);background:var(--neon-dim)}
+.pc.due .pc-state{color:var(--amber);border-color:rgba(245,165,36,.35);background:rgba(245,165,36,.10)}
+.pc-who{font-size:12px;font-weight:700;color:var(--ink-2);min-height:18px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc.run .pc-who,.pc.due .pc-who{color:var(--ink)}
+.pc-time{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px;
+  color:var(--ink-3);line-height:1.25;margin-top:2px}
+.pc.run .pc-time{color:var(--neon);text-shadow:0 0 18px rgba(34,211,238,.45)}
+.pc.due .pc-time{color:var(--amber)}
+.pc-meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10.5px;color:var(--ink-3);font-weight:700}
+.pc-meta .price{margin-inline-start:auto;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.pc.run .pc-meta .price{color:var(--neon-2)}
+.pc-bar{height:3px;border-radius:99px;background:rgba(255,255,255,.07);margin-top:8px;overflow:hidden}
+.pc-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--neon),var(--neon-2));transition:width .9s linear}
+.pc.due .pc-bar i{background:linear-gradient(90deg,#f5a524,#ffd08a)}
+.pc-game{display:inline-flex;align-items:center;gap:4px;margin-top:7px;font-size:9.5px;font-weight:800;
+  color:var(--neon-2);background:var(--neon-dim);border:1px solid var(--line);border-radius:99px;padding:1px 7px;
+  max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* ---------- list rows ---------- */
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
+  border-radius:13px;padding:10px 12px}
+.row .ico{width:34px;height:34px;flex:0 0 auto;border-radius:10px;display:grid;place-items:center;
+  background:var(--neon-dim);border:1px solid var(--line);font-size:15px}
+.row .txt{min-width:0;flex:1}
+.row .txt b{display:block;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .txt span{display:block;font-size:11px;color:var(--ink-3);font-weight:700}
+.row .val{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--neon-2);white-space:nowrap}
+.row .val.out{color:var(--red)}
+.row .val.neutral{color:var(--ink-2)}
+
+/* ---------- cards ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card + .card{margin-top:10px}
+.card h3{margin:0 0 10px;font-size:12.5px;font-weight:800;color:var(--ink-2);letter-spacing:.3px}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.big small{font-size:12px;font-weight:700;color:var(--ink-3);margin-inline-start:4px}
+.muted{color:var(--ink-3);font-size:11.5px;font-weight:700}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:12.5px;font-weight:700}
+.kv:last-child{border-bottom:0}
+.kv span{color:var(--ink-2)}
+.kv b{font-variant-numeric:tabular-nums}
+.kv.total{border-top:1px solid var(--line);border-bottom:0;margin-top:4px;padding-top:10px;font-size:14px}
+.kv.total b{color:var(--neon)}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-weight:800;
+  font-size:13px;padding:11px 16px;border-radius:12px;border:1px solid var(--line-2);cursor:pointer;
+  background:linear-gradient(180deg,rgba(34,211,238,.18),rgba(34,211,238,.06));color:var(--neon-2);
+  transition:transform .1s ease,filter .15s ease}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:linear-gradient(180deg,var(--neon),#12a8c6);color:#04141a;border-color:transparent;
+  box-shadow:0 10px 26px -14px rgba(34,211,238,.9)}
+.btn.ghost{background:rgba(255,255,255,.03);color:var(--ink-2);border-color:var(--line)}
+.btn.danger{background:rgba(242,85,90,.10);border-color:rgba(242,85,90,.4);color:#ff9a9d}
+.btn.wide{width:100%}
+.btn.sm{padding:7px 11px;font-size:11.5px;border-radius:10px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btnrow{display:flex;gap:8px;margin-top:12px}
+.btnrow .btn{flex:1}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{font:inherit;font-size:11.5px;font-weight:800;padding:7px 12px;border-radius:11px;cursor:pointer;
+  background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--ink-2)}
+.chip.on{background:var(--neon-dim);border-color:var(--line-2);color:var(--neon-2);box-shadow:0 0 18px -8px rgba(34,211,238,.8)}
+
+/* ---------- inputs ---------- */
+.field{margin-top:10px}
+.field label{display:block;font-size:11px;font-weight:800;color:var(--ink-3);margin-bottom:5px}
+.input{width:100%;font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:#070d13;
+  border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none}
+.input:focus{border-color:var(--line-2);box-shadow:0 0 0 3px rgba(34,211,238,.10)}
+.input::placeholder{color:var(--ink-3);font-weight:600}
+
+/* ---------- bottom nav ---------- */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;
+  background:linear-gradient(180deg,rgba(5,7,11,.4),rgba(5,7,11,.98) 40%);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.nav-in{display:flex;gap:4px;width:100%;max-width:520px;background:rgba(11,17,25,.92);
+  border:1px solid var(--line);border-radius:18px;padding:5px;backdrop-filter:blur(14px);box-shadow:var(--shadow)}
+.nav button{flex:1;font:inherit;background:none;border:0;color:var(--ink-3);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:13px;font-size:10px;font-weight:800}
+.nav button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:var(--neon);background:var(--neon-dim)}
+
+/* ---------- sheet ---------- */
+.sheet-bg{position:fixed;inset:0;z-index:40;background:rgba(2,4,7,.72);backdrop-filter:blur(3px);
+  display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#0c131c,#080d14);
+  border:1px solid var(--line-2);border-bottom:0;border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+  animation:up .22s cubic-bezier(.2,.9,.3,1);box-shadow:0 -20px 60px -20px rgba(0,0,0,.9)}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sheet-head h2{margin:0;font-size:16px;font-weight:800}
+.sheet-head .x{margin-inline-start:auto;width:32px;height:32px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(255,255,255,.03);color:var(--ink-2);font-size:16px;line-height:1;cursor:pointer}
+.grab{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);margin:0 auto 12px}
+
+/* ---------- timer block ---------- */
+.timer{text-align:center;padding:6px 0 2px}
+.timer .lbl{font-size:11px;font-weight:800;color:var(--ink-3);letter-spacing:.4px}
+.timer .val{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:1px;
+  color:var(--neon);line-height:1.1;text-shadow:0 0 30px rgba(34,211,238,.35)}
+.timer.due .val{color:var(--amber);text-shadow:0 0 30px rgba(245,165,36,.3)}
+.timer .sub{font-size:11.5px;font-weight:700;color:var(--ink-3);margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;
+  border:1px solid var(--line);background:var(--neon-dim);color:var(--neon-2)}
+.pill.amber{border-color:rgba(245,165,36,.4);background:rgba(245,165,36,.12);color:var(--amber)}
+
+/* ---------- games ---------- */
+.games{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.game{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.025);border:1px solid var(--line);
+  border-radius:11px;padding:8px 9px;cursor:pointer;font:inherit;color:inherit;text-align:right}
+.game .g-ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;
+  background:var(--neon-dim);border:1px solid var(--line);flex:0 0 auto}
+.game b{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game span{display:block;font-size:9.5px;color:var(--ink-3);font-weight:700}
+.game.on{border-color:var(--line-2);background:rgba(34,211,238,.10)}
+
+/* ---------- misc ---------- */
+.empty{text-align:center;color:var(--ink-3);font-size:12px;font-weight:700;padding:26px 10px;
+  border:1px dashed var(--line);border-radius:14px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,14px);z-index:60;opacity:0;pointer-events:none;
+  background:rgba(12,20,28,.97);border:1px solid var(--line-2);color:var(--ink);font-size:12.5px;font-weight:800;
+  padding:10px 16px;border-radius:12px;transition:opacity .2s,transform .2s;box-shadow:var(--shadow);max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.foot{text-align:center;color:var(--ink-3);font-size:10.5px;font-weight:700;margin:22px 0 0;line-height:1.8}
+.hint{font-size:11px;font-weight:700;color:var(--ink-3);margin-top:8px;line-height:1.7}
+.hr{height:1px;background:var(--line);margin:14px 0}
+.table{width:100%;border-collapse:collapse;font-size:11.5px}
+.table th{text-align:right;color:var(--ink-3);font-weight:800;font-size:10px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.table td{padding:7px 4px;border-bottom:1px dashed rgba(255,255,255,.06);font-weight:700;font-variant-numeric:tabular-nums}
+.table td:first-child{color:var(--ink-2)}
+.table td.num{color:var(--neon-2);font-weight:800}
+
+</style>
+</head>
+<body>
+<div class="glow-a"></div>
+<div class="glow-b"></div>
+<div id="app"></div>
+<div id="sheet-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+/* ============================================================
+   NEON CYBER — نظام إدارة النت كافيه (نسخة تجريبية)
+   أسود + أزرق نيون · عربي RTL · يعمل على الموبايل
+   البيانات محلية على الجهاز (localStorage) — بيانات تجريبية فقط
+   ============================================================ */
+
+const STORE_KEY = 'neoncyber.v1';
+const RATE = 20;                 // ج.م / ساعة
+const EXTRA_30 = 10;             // نص ساعة إضافية
+const EXTRA_60 = 20;             // ساعة إضافية
+
+const PACKAGES = [
+  { id: 'p60',  label: 'ساعة',      minutes: 60,  price: 20 },
+  { id: 'p180', label: '٣ ساعات',   minutes: 180, price: 50 },
+  { id: 'p300', label: '٥ ساعات',   minutes: 300, price: 75 },
+];
+
+const GAMES = [
+  { id: 'fc25',   name: 'FC 25',            genre: 'رياضة',      icon: '⚽' },
+  { id: 'gta5',   name: 'GTA V',            genre: 'عالم مفتوح', icon: '🚗' },
+  { id: 'cs2',    name: 'Counter-Strike 2', genre: 'تصويب',      icon: '🎯' },
+  { id: 'valorant', name: 'VALORANT',       genre: 'تصويب',      icon: '🔫' },
+  { id: 'pubg',   name: 'PUBG',             genre: 'باتل رويال', icon: '🪂' },
+  { id: 'fortnite', name: 'Fortnite',       genre: 'باتل رويال', icon: '🏗️' },
+  { id: 'cod',    name: 'Call of Duty',     genre: 'تصويب',      icon: '💥' },
+  { id: 'lol',    name: 'League of Legends',genre: 'استراتيجية', icon: '🛡️' },
+  { id: 'minecraft', name: 'Minecraft',     genre: 'بناء',       icon: '🧱' },
+  { id: 'nfs',    name: 'Need for Speed',   genre: 'سباقات',     icon: '🏁' },
+  { id: 'tekken', name: 'Tekken 7',         genre: 'قتال',       icon: '🥋' },
+  { id: 'roblox', name: 'Roblox',           genre: 'متنوع',      icon: '🧩' },
+];
+
+const MENU = [
+  { id: 'tea',    name: 'شاي',              price: 10, cat: 'مشروبات', icon: '🫖' },
+  { id: 'coffee', name: 'قهوة تركي',        price: 15, cat: 'مشروبات', icon: '☕' },
+  { id: 'nescafe',name: 'نسكافيه',          price: 20, cat: 'مشروبات', icon: '🥤' },
+  { id: 'energy', name: 'مشروب طاقة',       price: 30, cat: 'مشروبات', icon: '⚡' },
+  { id: 'water',  name: 'مياه',             price: 5,  cat: 'مشروبات', icon: '💧' },
+  { id: 'sand1',  name: 'ساندويتش جبنة',    price: 25, cat: 'أكل',     icon: '🥪' },
+  { id: 'sand2',  name: 'ساندويتش بسطرمة',  price: 35, cat: 'أكل',     icon: '🥙' },
+  { id: 'noodles',name: 'نودلز',            price: 30, cat: 'أكل',     icon: '🍜' },
+  { id: 'fries',  name: 'بطاطس',            price: 20, cat: 'أكل',     icon: '🍟' },
+  { id: 'biscuit',name: 'بسكويت',           price: 10, cat: 'أكل',     icon: '🍪' },
+];
+
+const SPECS = [
+  'RTX 3060 · i5 · 16GB',
+  'RTX 2060 · i5 · 16GB',
+  'GTX 1660 · i5 · 16GB',
+  'RTX 4060 · i7 · 32GB',
+];
+
+/* ---------------- helpers ---------------- */
+const $ = (sel) => document.querySelector(sel);
+const pad2 = (n) => String(n).padStart(2, '0');
+const fmtMoney = (n) => `${Math.round(n).toLocaleString('en-US')} ج.م`;
+const clockText = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const hms = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+};
+const hmsShort = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60);
+  return h > 0 ? `${h} س ${pad2(m)} د` : `${m} د`;
+};
+const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+
+/* ---------------- state ---------------- */
+let state;
+let ui = { view: 'pcs', sheet: null, mode: 'p60', orderOpen: false, payNow: false };
+
+function seed() {
+  const t = Date.now();
+  const pcs = [];
+  for (let i = 1; i <= 12; i++) {
+    pcs.push({
+      id: 'pc' + i,
+      name: 'PC ' + pad2(i),
+      spec: SPECS[(i - 1) % SPECS.length],
+      session: null,
+    });
+  }
+
+  // جلسة وقت مفتوح شغالة
+  pcs[2].session = {
+    id: uid('s'), pcId: 'pc3', customer: 'أحمد سامي', phone: '0100 111 2233',
+    mode: 'open', rate: RATE, minutes: 0, price: 0,
+    startedAt: t - 47 * 60000, endedAt: null, status: 'running', game: 'fc25',
+    orders: [{ menuId: 'tea', qty: 2 }, { menuId: 'energy', qty: 1 }],
+  };
+
+  // باقة ٣ ساعات شغالة
+  pcs[4].session = {
+    id: uid('s'), pcId: 'pc5', customer: 'محمود عبد الله', phone: '',
+    mode: 'package', rate: RATE, minutes: 180, price: 50,
+    startedAt: t - 80 * 60000, endedAt: null, status: 'running', game: 'cs2',
+    orders: [{ menuId: 'tea', qty: 1 }, { menuId: 'sand1', qty: 1 }],
+  };
+
+  // باقة خلص وقتها (محاسبة)
+  pcs[6].session = {
+    id: uid('s'), pcId: 'pc7', customer: 'كريم فتحي', phone: '',
+    mode: 'package', rate: RATE, minutes: 60, price: 20,
+    startedAt: t - 66 * 60000, endedAt: t - 6 * 60000, status: 'ended', reason: 'timeout',
+    game: 'gta5', orders: [{ menuId: 'nescafe', qty: 1 }],
+  };
+
+  // جلسة منهية وفيها طلب (محاسبة)
+  pcs[8].session = {
+    id: uid('s'), pcId: 'pc9', customer: 'يوسف حسن', phone: '',
+    mode: 'package', rate: RATE, minutes: 60, price: 20,
+    startedAt: t - 190 * 60000, endedAt: t - 120 * 60000, status: 'ended', reason: 'manual',
+    game: 'pubg', orders: [{ menuId: 'energy', qty: 1 }, { menuId: 'fries', qty: 1 }],
+  };
+
+  const closed = [
+    { pcName: 'PC 01', customer: 'مصطفى كامل', minutes: 120, timeCost: 40, ordersTotal: 30, total: 70,  paidAt: t - 5.5 * 3600000, method: 'نقدي' },
+    { pcName: 'PC 04', customer: 'زياد',       minutes: 60,  timeCost: 20, ordersTotal: 15, total: 35,  paidAt: t - 4.2 * 3600000, method: 'نقدي' },
+    { pcName: 'PC 06', customer: 'عمرو',       minutes: 180, timeCost: 50, ordersTotal: 45, total: 95,  paidAt: t - 3.1 * 3600000, method: 'نقدي' },
+    { pcName: 'PC 10', customer: 'حسن علي',    minutes: 60,  timeCost: 20, ordersTotal: 5,  total: 25,  paidAt: t - 2.4 * 3600000, method: 'نقدي' },
+    { pcName: 'PC 02', customer: 'سيف',        minutes: 240, timeCost: 70, ordersTotal: 60, total: 130, paidAt: t - 1.2 * 3600000, method: 'نقدي' },
+  ];
+
+  const drawer = [{ id: uid('d'), dir: 'in', cat: 'opening', amount: 500, label: 'رصيد افتتاحي', at: t - 6 * 3600000 }];
+  closed.forEach((c) => {
+    drawer.push({ id: uid('d'), dir: 'in', cat: 'session', amount: c.total, label: `${c.pcName} — ${c.customer}`, at: c.paidAt });
+  });
+  drawer.push({ id: uid('d'), dir: 'out', cat: 'expense', amount: 60, label: 'مياه ومشروبات للكافيتريا', at: t - 2.9 * 3600000 });
+
+  return {
+    shift: { open: true, openedAt: t - 6 * 3600000, cashier: 'محمد', openingCash: 500 },
+    pcs, closed, drawer,
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) { state = JSON.parse(raw); return; }
+  } catch (e) { /* ignore */ }
+  state = seed();
+  save();
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+
+/* ---------------- money math ---------------- */
+const menuItem = (id) => MENU.find((m) => m.id === id) || { name: '؟', price: 0 };
+const gameItem = (id) => GAMES.find((g) => g.id === id) || null;
+
+function ordersTotal(s) {
+  return (s.orders || []).reduce((sum, o) => sum + menuItem(o.menuId).price * o.qty, 0);
+}
+function elapsedMs(s, t = Date.now()) {
+  const end = s.status === 'ended' ? s.endedAt : t;
+  return Math.max(0, end - s.startedAt);
+}
+function remainingMs(s, t = Date.now()) {
+  if (s.mode !== 'package') return 0;
+  return Math.max(0, s.minutes * 60000 - elapsedMs(s, t));
+}
+function timeCost(s, t = Date.now()) {
+  const mins = elapsedMs(s, t) / 60000;
+  if (s.mode === 'package') {
+    const extra = Math.max(0, mins - s.minutes);
+    return s.price + Math.ceil(extra / 60) * RATE;
+  }
+  return Math.max(15, Math.round(mins)) / 60 * RATE; // وقت مفتوح: أول ١٥ دقيقة كحد أدنى
+}
+function billTotal(s, t = Date.now()) {
+  return Math.round(timeCost(s, t)) + ordersTotal(s);
+}
+function barPct(s, t = Date.now()) {
+  if (s.mode === 'package') {
+    const used = elapsedMs(s, t) / (s.minutes * 60000);
+    return Math.min(100, Math.round(used * 100));
+  }
+  return Math.min(100, Math.round((elapsedMs(s, t) / 3600000) * 25)); // وقت مفتوح: شريط كل ٤ ساعات
+}
+function pcState(pc) {
+  if (!pc.session) return 'free';
+  return pc.session.status === 'running' ? 'run' : 'due';
+}
+
+/* ---------------- selectors ---------------- */
+const pcsRunning = () => state.pcs.filter((p) => p.session && p.session.status === 'running');
+const pcsDue = () => state.pcs.filter((p) => p.session && p.session.status === 'ended');
+const drawerBalance = () => state.drawer.reduce((b, d) => b + (d.dir === 'in' ? d.amount : -d.amount), 0);
+const todayClosed = () => state.closed.filter((c) => dayKey(c.paidAt) === dayKey(Date.now()));
+function todayRevenue() {
+  return todayClosed().reduce((s, c) => s + c.total, 0);
+}
+
+/* ---------------- views ---------------- */
+function render() {
+  $('#app').innerHTML = headerHTML() + viewHTML() + navHTML() + footHTML();
+  renderSheet();
+  paintLive();
+}
+
+function headerHTML() {
+  const bal = drawerBalance();
+  return `
+  <div class="hdr">
+    <div class="hdr-top">
+      <div class="brand">
+        <div class="logo">${svgBolt()}</div>
+        <div>
+          <h1>نيون سايبر</h1>
+          <small>نظام إدارة النت كافيه</small>
+        </div>
+      </div>
+      <div class="hdr-spacer"></div>
+      <div class="clock">
+        <b data-clock>${clockText()}</b>
+        <span>${new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      </div>
+    </div>
+    <div class="shift">
+      <i class="dot"></i><span>شفت مفتوح</span>
+      <span class="sep">·</span><span>الكاشير: ${state.shift.cashier}</span>
+      <span class="money">${fmtMoney(bal)} في الخزنة</span>
+    </div>
+  </div>`;
+}
+
+function viewHTML() {
+  if (ui.view === 'pcs') return pcsView();
+  if (ui.view === 'cafe') return cafeView();
+  if (ui.view === 'drawer') return drawerView();
+  return reportView();
+}
+
+function pcsView() {
+  const run = pcsRunning().length, due = pcsDue().length, free = state.pcs.length - run - due;
+  return `
+  <div class="stats">
+    <div class="stat on"><b>${run}</b><span>شغال</span></div>
+    <div class="stat free"><b>${free}</b><span>متاح</span></div>
+    <div class="stat due"><b>${due}</b><span>محاسبة</span></div>
+    <div class="stat cash"><b>${todayRevenue()}</b><span>دخل اليوم</span></div>
+  </div>
+  <div class="sect"><h2>الأجهزة</h2><i class="ln"></i><span class="tag">${state.pcs.length} جهاز</span></div>
+  <div class="grid">${state.pcs.map(pcCard).join('')}</div>
+  <p class="hint">اضغط على أي جهاز تفتح تفاصيله: تبدأ جلسة، تضيف وقت، تطلب من الكافيتريا، أو تحاسب.</p>`;
+}
+
+function pcCard(pc) {
+  const s = pc.session, st = pcState(pc);
+  if (st === 'free') {
+    return `<button class="pc" onclick="openPC('${pc.id}')">
+      <div class="pc-top"><span class="pc-num">${pc.name}</span><span class="pc-state">متاح</span></div>
+      <div class="pc-who">جاهز للجلسة</div>
+      <div class="pc-time">—</div>
+      <div class="pc-meta"><span>${pc.spec}</span></div>
+      <div class="pc-bar"><i style="width:0"></i></div>
+    </button>`;
+  }
+  const g = gameItem(s.game);
+  const big = st === 'run'
+    ? (s.mode === 'package' ? hms(remainingMs(s)) : hms(elapsedMs(s)))
+    : fmtMoney(billTotal(s));
+  const label = st === 'run'
+    ? (s.mode === 'package' ? 'متبقي' : 'وقت مفتوح')
+    : (s.reason === 'timeout' ? 'خلص الوقت' : 'جاهز للمحاسبة');
+  return `<button class="pc ${st}" onclick="openPC('${pc.id}')">
+    <div class="pc-top"><span class="pc-num">${pc.name}</span><span class="pc-state">${st === 'run' ? 'شغال' : 'محاسبة'}</span></div>
+    <div class="pc-who">${esc(s.customer)}</div>
+    <div class="pc-time" id="t-${pc.id}">${big}</div>
+    <div class="pc-meta"><span>${label}</span><span class="price" id="c-${pc.id}">${fmtMoney(billTotal(s))}</span></div>
+    <div class="pc-bar"><i id="b-${pc.id}" style="width:${barPct(s)}%"></i></div>
+    ${g ? `<div class="pc-game">${g.icon} ${g.name}</div>` : ''}
+  </button>`;
+}
+
+function cafeView() {
+  const running = pcsRunning();
+  const rows = running.length
+    ? running.map((pc) => {
+        const s = pc.session;
+        const count = (s.orders || []).reduce((n, o) => n + o.qty, 0);
+        return `<div class="row">
+          <div class="ico">🖥️</div>
+          <div class="txt"><b>${pc.name} — ${esc(s.customer)}</b><span>${count ? count + ' طلب · ' + ordersText(s) : 'مفيش طلبات لسه'}</span></div>
+          <div class="val">${fmtMoney(ordersTotal(s))}</div>
+          <button class="btn sm" onclick="openOrder('${pc.id}')">أضف</button>
+        </div>`;
+      }).join('')
+    : `<div class="empty">مفيش جلسات شغالة دلوقتي</div>`;
+
+  return `
+  <div class="sect"><h2>طلبات الكافيتريا</h2><i class="ln"></i><span class="tag">${running.length} جلسة مفتوحة</span></div>
+  <div class="list">${rows}</div>
+  <div class="sect"><h2>المنيو</h2><i class="ln"></i><span class="tag">${MENU.length} صنف</span></div>
+  <div class="list">${MENU.map((m) => `
+    <div class="row">
+      <div class="ico">${m.icon}</div>
+      <div class="txt"><b>${m.name}</b><span>${m.cat}</span></div>
+      <div class="val neutral">${fmtMoney(m.price)}</div>
+    </div>`).join('')}</div>
+  <p class="hint">أي طلب بتضيفه بيتحسب على جلسة الجهاز وبيظهر في فاتورته.</p>`;
+}
+
+function drawerView() {
+  const bal = drawerBalance();
+  const ins = state.drawer.filter((d) => d.dir === 'in').reduce((s, d) => s + d.amount, 0);
+  const outs = state.drawer.filter((d) => d.dir === 'out').reduce((s, d) => s + d.amount, 0);
+  const items = [...state.drawer].sort((a, b) => b.at - a.at).map((d) => `
+    <div class="row">
+      <div class="ico">${d.dir === 'in' ? '⬇️' : '⬆️'}</div>
+      <div class="txt"><b>${esc(d.label)}</b><span>${clockText(d.at)} · ${catName(d.cat)}</span></div>
+      <div class="val ${d.dir === 'out' ? 'out' : ''}">${d.dir === 'out' ? '−' : '+'}${fmtMoney(d.amount)}</div>
+    </div>`).join('');
+
+  return `
+  <div class="card">
+    <h3>رصيد الخزنة الآن</h3>
+    <div class="big" style="color:var(--neon)">${fmtMoney(bal)}</div>
+    <div class="kv"><span>داخل</span><b style="color:var(--green)">+${fmtMoney(ins)}</b></div>
+    <div class="kv"><span>خارج</span><b style="color:var(--red)">−${fmtMoney(outs)}</b></div>
+    <div class="kv"><span>رصيد افتتاحي</span><b>${fmtMoney(state.shift.openingCash)}</b></div>
+    <div class="btnrow"><button class="btn wide" onclick="openExpense()">تسجيل مصروف</button></div>
+  </div>
+  <div class="sect"><h2>حركة الخزنة</h2><i class="ln"></i><span class="tag">${state.drawer.length} حركة</span></div>
+  <div class="list">${items}</div>`;
+}
+
+function reportView() {
+  const closed = todayClosed();
+  const sessionsRevenue = closed.reduce((s, c) => s + (c.timeCost || 0), 0);
+  const cafeRevenue = closed.reduce((s, c) => s + (c.ordersTotal || 0), 0);
+  const minutes = closed.reduce((s, c) => s + c.minutes, 0);
+  const avg = closed.length ? Math.round(closed.reduce((s, c) => s + c.total, 0) / closed.length) : 0;
+
+  const perPc = {};
+  closed.forEach((c) => { perPc[c.pcName] = (perPc[c.pcName] || 0) + c.total; });
+  const topPc = Object.entries(perPc).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const maxPc = topPc.length ? topPc[0][1] : 1;
+
+  const rows = closed.length ? [...closed].sort((a, b) => b.paidAt - a.paidAt).map((c) => `
+    <tr><td>${c.pcName}</td><td>${esc(c.customer)}</td><td>${hmsShort(c.minutes * 60000)}</td><td class="num">${fmtMoney(c.total)}</td></tr>`).join('')
+    : `<tr><td colspan="4" style="text-align:center;color:var(--ink-3)">مفيش جلسات مقفولة النهاردة</td></tr>`;
+
+  return `
+  <div class="card">
+    <h3>إجمالي اليوم</h3>
+    <div class="big" style="color:var(--neon)">${fmtMoney(todayRevenue())}</div>
+    <div class="kv"><span>جلسات مقفولة</span><b>${closed.length}</b></div>
+    <div class="kv"><span>ساعات مبيعة</span><b>${(minutes / 60).toFixed(1)} ساعة</b></div>
+    <div class="kv"><span>متوسط الفاتورة</span><b>${fmtMoney(avg)}</b></div>
+    <div class="hr"></div>
+    <div class="kv"><span>دخل الوقت</span><b>${fmtMoney(sessionsRevenue)}</b></div>
+    <div class="kv"><span>دخل الكافيتريا</span><b>${fmtMoney(cafeRevenue)}</b></div>
+    <div class="kv total"><span>الإجمالي</span><b>${fmtMoney(sessionsRevenue + cafeRevenue)}</b></div>
+  </div>
+
+  <div class="card">
+    <h3>أكتر أجهزة دخلت فلوس</h3>
+    ${topPc.length ? topPc.map(([name, val]) => `
+      <div style="margin-bottom:10px">
+        <div class="kv" style="border:0;padding:0 0 5px"><span>${name}</span><b>${fmtMoney(val)}</b></div>
+        <div class="pc-bar"><i style="width:${Math.round((val / maxPc) * 100)}%"></i></div>
+      </div>`).join('') : `<div class="muted">لا يوجد</div>`}
+  </div>
+
+  <div class="card">
+    <h3>الجلسات المقفولة النهاردة</h3>
+    <table class="table">
+      <thead><tr><th>الجهاز</th><th>العميل</th><th>المدة</th><th>الفاتورة</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>الوضع الحالي</h3>
+    <div class="kv"><span>جلسات شغالة</span><b>${pcsRunning().length}</b></div>
+    <div class="kv"><span>مستنية محاسبة</span><b>${pcsDue().length}</b></div>
+    <div class="kv"><span>أجهزة متاحة</span><b>${state.pcs.length - pcsRunning().length - pcsDue().length}</b></div>
+    <div class="btnrow"><button class="btn ghost wide" onclick="resetDemo()">تصفير البيانات التجريبية</button></div>
+  </div>`;
+}
+
+function navHTML() {
+  const b = (id, label, icon) => `<button class="${ui.view === id ? 'on' : ''}" onclick="setView('${id}')">${icon}<span>${label}</span></button>`;
+  return `<nav class="nav"><div class="nav-in">
+    ${b('pcs', 'الأجهزة', svgGrid())}
+    ${b('cafe', 'كافيتريا', svgCup())}
+    ${b('drawer', 'الخزنة', svgCash())}
+    ${b('report', 'التقرير', svgChart())}
+  </div></nav>`;
+}
+
+function footHTML() {
+  return `<p class="foot">نسخة تجريبية — البيانات وهمية وبتتسجل على الجهاز نفسه<br>نيون سايبر · نظام إدارة نت كافيه</p>`;
+}
+
+/* ---------------- sheet ---------------- */
+function renderSheet() {
+  const root = $('#sheet-root');
+  if (!ui.sheet) { root.innerHTML = ''; return; }
+  if (ui.sheet.type === 'pc') root.innerHTML = pcSheet(ui.sheet.id);
+  else if (ui.sheet.type === 'order') root.innerHTML = orderSheet(ui.sheet.id);
+  else if (ui.sheet.type === 'expense') root.innerHTML = expenseSheet();
+}
+
+function sheetWrap(inner) {
+  return `<div class="sheet-bg" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="grab"></div>${inner}</div></div>`;
+}
+
+function pcSheet(pcId) {
+  const pc = state.pcs.find((p) => p.id === pcId);
+  if (!pc) return '';
+  const s = pc.session;
+
+  if (!s) {
+    const pkg = PACKAGES.find((p) => p.id === ui.mode) || PACKAGES[0];
+    const isOpen = ui.mode === 'open';
+    const price = isOpen ? RATE : pkg.price;
+    return sheetWrap(`
+      <div class="sheet-head"><h2>${pc.name}</h2><span class="pill">متاح</span><button class="x" onclick="closeSheet()">✕</button></div>
+      <div class="card">
+        <h3>بدء جلسة جديدة</h3>
+        <div class="field"><label>اسم العميل</label>
+          <input class="input" id="cust" placeholder="مثال: أحمد سامي" autocomplete="off"></div>
+        <div class="field"><label>رقم الموبايل (اختياري)</label>
+          <input class="input" id="phone" placeholder="01xxxxxxxxx" inputmode="tel" autocomplete="off"></div>
+        <div class="field"><label>نظام الوقت</label>
+          <div class="chips">
+            ${PACKAGES.map((p) => `<button class="chip ${ui.mode === p.id ? 'on' : ''}" onclick="setMode('${p.id}')">${p.label} · ${p.price} ج.م</button>`).join('')}
+            <button class="chip ${isOpen ? 'on' : ''}" onclick="setMode('open')">وقت مفتوح · ${RATE} ج.م/ساعة</button>
+          </div>
+        </div>
+        <div class="kv total"><span>المطلوب عند البدء</span><b>${fmtMoney(price)}</b></div>
+        <div class="btnrow"><button class="btn primary wide" onclick="startSession('${pc.id}')">ابدأ الجلسة</button></div>
+        <p class="hint">${isOpen ? 'الوقت المفتوح بيتحاسب في الآخر حسب الوقت اللي قعد فيه (أقل من ١٥ دقيقة = ١٥ دقيقة).' : 'الباقة بتخلص لوحدها لما الوقت يخلص، وأي زيادة بتتحاسب بالساعة.'}</p>
+      </div>
+      <div class="card"><h3>مواصفات الجهاز</h3><div class="muted">${pc.spec}</div></div>
+    `);
+  }
+
+  const st = s.status;
+  const g = gameItem(s.game);
+  const orders = (s.orders || []).map((o) => {
+    const m = menuItem(o.menuId);
+    return `<div class="kv"><span>${m.icon} ${m.name} × ${o.qty}</span><b>${fmtMoney(m.price * o.qty)}</b></div>`;
+  }).join('') || `<div class="muted">مفيش طلبات</div>`;
+
+  const timerBlock = st === 'running'
+    ? (s.mode === 'package'
+        ? `<div class="timer ${remainingMs(s) < 600000 ? 'due' : ''}"><div class="lbl">الوقت المتبقي</div><div class="val" id="sh-timer">${hms(remainingMs(s))}</div><div class="sub">من ${hmsShort(s.minutes * 60000)} باقة · بدأ ${clockText(s.startedAt)}</div></div>`
+        : `<div class="timer"><div class="lbl">الوقت المنقضي</div><div class="val" id="sh-timer">${hms(elapsedMs(s))}</div><div class="sub">وقت مفتوح · بدأ ${clockText(s.startedAt)}</div></div>`)
+    : `<div class="timer due"><div class="lbl">${s.reason === 'timeout' ? 'خلص الوقت' : 'الجلسة خلصت'}</div><div class="val">${hmsShort(elapsedMs(s))}</div><div class="sub">جاهز للمحاسبة</div></div>`;
+
+  return sheetWrap(`
+    <div class="sheet-head"><h2>${pc.name}</h2>
+      <span class="pill ${st === 'ended' ? 'amber' : ''}">${st === 'running' ? 'شغال' : 'محاسبة'}</span>
+      <button class="x" onclick="closeSheet()">✕</button></div>
+
+    <div class="card">
+      <div class="kv" style="border:0;padding-top:0"><span>العميل</span><b>${esc(s.customer)}</b></div>
+      ${s.phone ? `<div class="kv"><span>الموبايل</span><b>${esc(s.phone)}</b></div>` : ''}
+      <div class="kv"><span>النظام</span><b>${s.mode === 'package' ? 'باقة ' + hmsShort(s.minutes * 60000) : 'وقت مفتوح'}</b></div>
+      ${timerBlock}
+      <div class="hr"></div>
+      <div class="kv"><span>الوقت</span><b id="sh-timecost">${fmtMoney(timeCost(s))}</b></div>
+      <div class="kv"><span>الكافيتريا</span><b>${fmtMoney(ordersTotal(s))}</b></div>
+      <div class="kv total"><span>الإجمالي</span><b id="sh-total">${fmtMoney(billTotal(s))}</b></div>
+      ${st === 'running' ? `
+        <div class="btnrow">
+          <button class="btn sm" onclick="addTime('${s.id}',30)">+٣٠ دقيقة (${EXTRA_30} ج.م)</button>
+          <button class="btn sm" onclick="addTime('${s.id}',60)">+ساعة (${EXTRA_60} ج.م)</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn wide" onclick="openOrder('${pc.id}')">طلب كافيتريا</button>
+          <button class="btn primary wide" onclick="endSession('${s.id}')">إنهاء الجلسة</button>
+        </div>` : `
+        <div class="btnrow"><button class="btn primary wide" onclick="collect('${s.id}')">تحصيل ${fmtMoney(billTotal(s))} نقدي</button></div>
+        <div class="btnrow"><button class="btn ghost wide" onclick="voidSession('${s.id}')">إلغاء الجلسة من غير تحصيل</button></div>`}
+    </div>
+
+    <div class="card">
+      <h3>الألعاب على الجهاز</h3>
+      <div class="games">
+        ${GAMES.map((gm) => `<button class="game ${s.game === gm.id ? 'on' : ''}" onclick="playGame('${s.id}','${gm.id}')">
+          <span class="g-ico">${gm.icon}</span>
+          <span style="min-width:0"><b>${gm.name}</b><span>${s.game === gm.id ? 'شغال الآن' : gm.genre}</span></span>
+        </button>`).join('')}
+      </div>
+      <p class="hint">${g ? 'اللعبة الشغالة دلوقتي: ' + g.name : 'اختار اللعبة اللي العميل بيلعبها عشان تتسجل في تقرير اليوم.'}</p>
+    </div>
+
+    <div class="card">
+      <h3>طلبات الجلسة</h3>
+      ${orders}
+      ${st === 'running' ? `<div class="btnrow"><button class="btn ghost wide" onclick="openOrder('${pc.id}')">أضف طلب</button></div>` : ''}
+    </div>
+  `);
+}
+
+function orderSheet(pcId) {
+  const pc = state.pcs.find((p) => p.id === pcId);
+  if (!pc || !pc.session) return '';
+  return sheetWrap(`
+    <div class="sheet-head"><h2>طلب كافيتريا</h2><span class="pill">${pc.name}</span><button class="x" onclick="closeSheet()">✕</button></div>
+    <div class="list">
+      ${MENU.map((m) => `<div class="row">
+        <div class="ico">${m.icon}</div>
+        <div class="txt"><b>${m.name}</b><span>${m.cat}</span></div>
+        <div class="val neutral">${fmtMoney(m.price)}</div>
+        <button class="btn sm primary" onclick="addOrder('${pc.session.id}','${m.id}')">+</button>
+      </div>`).join('')}
+    </div>
+    <p class="hint">الطلب بيتضاف على جلسة ${pc.name} وبيظهر في الفاتورة.</p>
+  `);
+}
+
+function expenseSheet() {
+  return sheetWrap(`
+    <div class="sheet-head"><h2>تسجيل مصروف</h2><button class="x" onclick="closeSheet()">✕</button></div>
+    <div class="field"><label>السبب</label><input class="input" id="exp-label" placeholder="مثال: شراء شاي وسكر"></div>
+    <div class="field"><label>المبلغ (ج.م)</label><input class="input" id="exp-amount" placeholder="0" inputmode="numeric"></div>
+    <div class="btnrow"><button class="btn primary wide" onclick="addExpense()">سجّل المصروف</button></div>
+  `);
+}
+
+/* ---------------- actions ---------------- */
+function setView(v) { ui.view = v; render(); }
+function openPC(id) { ui.sheet = { type: 'pc', id }; ui.mode = 'p60'; renderSheet(); }
+function openOrder(id) { ui.sheet = { type: 'order', id }; renderSheet(); }
+function openExpense() { ui.sheet = { type: 'expense' }; renderSheet(); }
+function closeSheet() { ui.sheet = null; renderSheet(); }
+function setMode(m) { ui.mode = m; renderSheet(); }
+
+function startSession(pcId) {
+  const pc = state.pcs.find((p) => p.id === pcId);
+  if (!pc || pc.session) return;
+  const nameEl = document.getElementById('cust');
+  const phoneEl = document.getElementById('phone');
+  const name = (nameEl && nameEl.value.trim()) || 'عميل';
+  const phone = (phoneEl && phoneEl.value.trim()) || '';
+  const isOpen = ui.mode === 'open';
+  const pkg = PACKAGES.find((p) => p.id === ui.mode) || PACKAGES[0];
+  pc.session = {
+    id: uid('s'), pcId: pc.id, customer: name, phone,
+    mode: isOpen ? 'open' : 'package',
+    rate: RATE,
+    minutes: isOpen ? 0 : pkg.minutes,
+    price: isOpen ? 0 : pkg.price,
+    startedAt: Date.now(), endedAt: null, status: 'running', game: null, orders: [],
+  };
+  save(); closeSheet(); render();
+  toast(`بدأت جلسة على ${pc.name} — ${name}`);
+}
+
+function addTime(sessionId, mins) {
+  const s = findSession(sessionId);
+  if (!s || s.status !== 'running') return;
+  s.minutes += mins;
+  s.price += mins === 30 ? EXTRA_30 : EXTRA_60;
+  save(); renderSheet(); render();
+  toast(`اتضاف ${mins} دقيقة — ${fmtMoney(mins === 30 ? EXTRA_30 : EXTRA_60)}`);
+}
+
+function playGame(sessionId, gameId) {
+  const s = findSession(sessionId);
+  if (!s) return;
+  s.game = gameId;
+  save(); renderSheet(); render();
+  const g = gameItem(gameId);
+  toast(`اللعبة اتغيرت: ${g.name}`);
+}
+
+function addOrder(sessionId, menuId) {
+  const s = findSession(sessionId);
+  if (!s) return;
+  const line = (s.orders || []).find((o) => o.menuId === menuId);
+  if (line) line.qty += 1;
+  else s.orders.push({ menuId, qty: 1 });
+  save(); renderSheet(); render();
+  toast(`اتضاف ${menuItem(menuId).name}`);
+}
+
+function endSession(sessionId) {
+  const s = findSession(sessionId);
+  if (!s || s.status !== 'running') return;
+  s.status = 'ended';
+  s.endedAt = Date.now();
+  s.reason = 'manual';
+  save(); render(); renderSheet();
+  toast('الجلسة خلصت — جاهزة للمحاسبة');
+}
+
+function collect(sessionId) {
+  const found = findSessionWithPc(sessionId);
+  if (!found) return;
+  const { pc, s } = found;
+  const total = billTotal(s);
+  state.closed.push({
+    pcName: pc.name,
+    customer: s.customer,
+    minutes: Math.max(1, Math.round(elapsedMs(s) / 60000)),
+    timeCost: Math.round(timeCost(s)),
+    ordersTotal: ordersTotal(s),
+    total,
+    paidAt: Date.now(),
+    method: 'نقدي',
+  });
+  state.drawer.push({
+    id: uid('d'), dir: 'in', cat: 'session', amount: total,
+    label: `${pc.name} — ${s.customer}`, at: Date.now(),
+  });
+  pc.session = null;
+  save(); closeSheet(); render();
+  toast(`اتحصّل ${fmtMoney(total)} — دخل الخزنة`);
+}
+
+function voidSession(sessionId) {
+  const found = findSessionWithPc(sessionId);
+  if (!found) return;
+  if (!confirm('إلغاء الجلسة من غير تحصيل؟')) return;
+  found.pc.session = null;
+  save(); closeSheet(); render();
+  toast('الجلسة اتلغت');
+}
+
+function addExpense() {
+  const label = (document.getElementById('exp-label') || {}).value || '';
+  const amount = Number((document.getElementById('exp-amount') || {}).value || 0);
+  if (!label.trim() || !amount || amount <= 0) { toast('اكتب السبب والمبلغ'); return; }
+  state.drawer.push({ id: uid('d'), dir: 'out', cat: 'expense', amount: Math.round(amount), label: label.trim(), at: Date.now() });
+  save(); closeSheet(); render();
+  toast(`اتسجل مصروف ${fmtMoney(amount)}`);
+}
+
+function resetDemo() {
+  if (!confirm('تصفير كل البيانات والرجوع للبيانات التجريبية؟')) return;
+  state = seed();
+  save(); closeSheet(); render();
+  toast('البيانات رجعت للتجريبي');
+}
+
+function findSession(id) {
+  for (const pc of state.pcs) if (pc.session && pc.session.id === id) return pc.session;
+  return null;
+}
+function findSessionWithPc(id) {
+  for (const pc of state.pcs) if (pc.session && pc.session.id === id) return { pc, s: pc.session };
+  return null;
+}
+
+/* ---------------- live tick ---------------- */
+function paintLive() {
+  const t = Date.now();
+  document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = clockText(t); });
+
+  state.pcs.forEach((pc) => {
+    const s = pc.session;
+    if (!s) return;
+    const tm = document.getElementById('t-' + pc.id);
+    const cs = document.getElementById('c-' + pc.id);
+    const bar = document.getElementById('b-' + pc.id);
+    if (tm) {
+      tm.textContent = s.status === 'running'
+        ? (s.mode === 'package' ? hms(remainingMs(s, t)) : hms(elapsedMs(s, t)))
+        : fmtMoney(billTotal(s, t));
+    }
+    if (cs) cs.textContent = fmtMoney(billTotal(s, t));
+    if (bar) bar.style.width = barPct(s, t) + '%';
+  });
+
+  const shTimer = document.getElementById('sh-timer');
+  if (shTimer && ui.sheet && ui.sheet.type === 'pc') {
+    const pc = state.pcs.find((p) => p.id === ui.sheet.id);
+    if (pc && pc.session && pc.session.status === 'running') {
+      const s = pc.session;
+      shTimer.textContent = s.mode === 'package' ? hms(remainingMs(s, t)) : hms(elapsedMs(s, t));
+      const tc = document.getElementById('sh-timecost');
+      const tt = document.getElementById('sh-total');
+      if (tc) tc.textContent = fmtMoney(timeCost(s, t));
+      if (tt) tt.textContent = fmtMoney(billTotal(s, t));
+    }
+  }
+}
+
+function tick() {
+  const t = Date.now();
+  let changed = false;
+  state.pcs.forEach((pc) => {
+    const s = pc.session;
+    if (!s || s.status !== 'running') return;
+    if (s.mode === 'package' && remainingMs(s, t) <= 0) {
+      s.status = 'ended';
+      s.endedAt = s.startedAt + s.minutes * 60000;
+      s.reason = 'timeout';
+      changed = true;
+    }
+  });
+  if (changed) { save(); render(); toast('خلص وقت جهاز — محتاج محاسبة'); return; }
+  paintLive();
+}
+
+/* ---------------- utils ---------------- */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function catName(c) {
+  return { opening: 'رصيد افتتاحي', session: 'جلسة', cafe: 'كافيتريا', expense: 'مصروف' }[c] || 'حركة';
+}
+function ordersText(s) {
+  return (s.orders || []).map((o) => `${menuItem(o.menuId).name}×${o.qty}`).join(' · ');
+}
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ---------------- icons ---------------- */
+function svgBolt() { return '<svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11l-1 8.5 9-12h-6.5L13 2z"/></svg>'; }
+function svgGrid() { return '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg>'; }
+function svgCup() { return '<svg viewBox="0 0 24 24"><path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"/><path d="M16 9h2.5a2.5 2.5 0 0 1 0 5H16"/><path d="M4 21h13"/></svg>'; }
+function svgCash() { return '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>'; }
+function svgChart() { return '<svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/></svg>'; }
+
+/* ---------------- boot ---------------- */
+load();
+render();
+setInterval(tick, 1000);
+
+</script>
+</body>
+</html>
