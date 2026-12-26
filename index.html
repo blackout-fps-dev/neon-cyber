@@ -332,6 +332,12 @@ body{
   .pc,.pc.run,.pc.warn,.view,.sheet,.pc-glow{animation:none !important}
 }
 
+/* ---------- تسجيل الدخول / مستخدم جديد ---------- */
+.seg{display:flex;gap:6px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:13px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;font:inherit;font-size:12px;font-weight:800;padding:9px;border-radius:10px;border:0;background:none;color:var(--ink-3);cursor:pointer}
+.seg button.on{background:var(--neon-dim);color:var(--neon);box-shadow:0 0 18px -10px rgba(34,211,238,.9)}
+.mins{display:block;font-style:normal;font-size:10px;font-weight:800;color:var(--amber);margin-top:3px}
+
 </style>
 </head>
 <body>
@@ -437,7 +443,7 @@ function newSession(pc, opts) {
     mode: opts.mode, rate: RATE,
     minutes: opts.minutes || 0, price: opts.price || 0,
     startedAt: opts.startedAt || Date.now(), endedAt: null, status: 'running', reason: null,
-    pausedAt: null, pausedMs: 0, warned: false,
+    pausedAt: null, pausedMs: 0, warned: false, fromBalance: !!opts.fromBalance, credited: false,
     game: opts.game || null, orders: opts.orders || [],
   };
 }
@@ -450,10 +456,10 @@ function seed() {
   }
 
   const customers = [
-    { id: 'c1', name: 'أحمد سامي',  phone: '0100 111 2233', balance: 85,  createdAt: t - 30 * 86400000 },
-    { id: 'c2', name: 'محمود عبد الله', phone: '0111 222 3344', balance: 40, createdAt: t - 12 * 86400000 },
-    { id: 'c3', name: 'كريم فتحي',  phone: '0122 333 4455', balance: 150, createdAt: t - 6 * 86400000 },
-    { id: 'c4', name: 'يوسف حسن',   phone: '', balance: 20,  createdAt: t - 2 * 86400000 },
+    { id: 'c1', name: 'أحمد سامي',      phone: '0100 111 2233', balance: 85,  minutes: 25, createdAt: t - 30 * 86400000 },
+    { id: 'c2', name: 'محمود عبد الله', phone: '0111 222 3344', balance: 40,  minutes: 0,  createdAt: t - 12 * 86400000 },
+    { id: 'c3', name: 'كريم فتحي',      phone: '0122 333 4455', balance: 150, minutes: 45, createdAt: t - 6 * 86400000 },
+    { id: 'c4', name: 'يوسف حسن',       phone: '',              balance: 20,  minutes: 0,  createdAt: t - 2 * 86400000 },
   ];
 
   pcs[2].session = newSession(pcs[2], {
@@ -569,6 +575,16 @@ function pcState(pc) {
 }
 function isWarning(s, t = Date.now()) {
   return s.status === 'running' && !s.pausedAt && s.mode === 'package' && remainingMs(s, t) <= WARN_MS;
+}
+
+function creditRemaining(s) {
+  if (!s || s.credited) return 0;
+  const c = customerById(s.customerId);
+  if (!c || s.mode !== 'package') { s.credited = true; return 0; }
+  const rem = Math.floor(remainingMs(s) / 60000);
+  if (rem > 0) c.minutes = (c.minutes || 0) + rem;
+  s.credited = true;
+  return rem;
 }
 
 /* ---------------- selectors ---------------- */
@@ -740,6 +756,7 @@ function customersView() {
   <div class="card">
     <h3>إجمالي أرصدة العملاء</h3>
     <div class="big" style="color:var(--neon)">${fmtMoney(total)}</div>
+    <div class="kv"><span>إجمالي رصيد الدقائق</span><b>${hmsShort(list.reduce((s, c) => s + (c.minutes || 0), 0) * 60000)}</b></div>
     <div class="kv"><span>عدد العملاء</span><b>${list.length}</b></div>
     <div class="kv"><span>شحن النهاردة</span><b>${fmtMoney(todayTopups())}</b></div>
   </div>
@@ -883,32 +900,60 @@ function pcSheet(pcId) {
     const pkg = PACKAGES.find((p) => p.id === ui.mode) || PACKAGES[0];
     const isOpen = ui.mode === 'open';
     const price = isOpen ? RATE : pkg.price;
+    const loginMode = ui.loginMode || 'new';
     const chosen = ui.custId ? customerById(ui.custId) : null;
-    return sheetWrap(`
-      <div class="sheet-head"><h2>${pc.name}</h2><span class="pill">متاح</span><button class="x" onclick="closeSheet()">✕</button></div>
-      <div class="card">
-        <h3>بدء جلسة جديدة</h3>
-        <div class="field"><label>العميل</label>
-          <div class="chips">
-            <button class="chip ${!ui.custId ? 'on' : ''}" onclick="pickCustomer(null)">زائر</button>
-            ${(state.customers || []).map((c) => `<button class="chip ${ui.custId === c.id ? 'on' : ''}" onclick="pickCustomer('${c.id}')">${esc(c.name)} · ${fmtMoney(c.balance)}</button>`).join('')}
-          </div>
-        </div>
-        ${chosen
-          ? `<div class="kv" style="margin-top:10px"><span>الرصيد المتاح</span><b style="color:${chosen.balance > 0 ? 'var(--neon)' : 'var(--amber)'}">${fmtMoney(chosen.balance)}</b></div>
-             <p class="hint">الجلسة هتتخصم من رصيد ${esc(chosen.name)} في الآخر (وقت + كافيتريا).</p>`
-          : `<div class="field"><label>اسم الزائر</label><input class="input" id="cust" placeholder="مثال: أحمد سامي" autocomplete="off"></div>
-             <div class="field"><label>رقم الموبايل (اختياري)</label><input class="input" id="phone" placeholder="01xxxxxxxxx" inputmode="tel" autocomplete="off"></div>`}
+
+    const seg = `<div class="seg">
+      <button class="${loginMode === 'login' ? 'on' : ''}" onclick="setLoginMode('login')">تسجيل دخول</button>
+      <button class="${loginMode === 'new' ? 'on' : ''}" onclick="setLoginMode('new')">مستخدم جديد</button>
+    </div>`;
+
+    const packages = `
         <div class="field"><label>نظام الوقت</label>
           <div class="chips">
             ${PACKAGES.map((p) => `<button class="chip ${ui.mode === p.id ? 'on' : ''}" onclick="setMode('${p.id}')">${p.label} · ${p.price} ج.م</button>`).join('')}
             <button class="chip ${isOpen ? 'on' : ''}" onclick="setMode('open')">وقت مفتوح · ${RATE} ج.م/ساعة</button>
           </div>
-        </div>
+        </div>`;
+
+    let body;
+    if (loginMode === 'login' && !chosen) {
+      const list = (state.customers || []);
+      body = `
+        <p class="hint" style="margin-top:0">اختار حساب العميل. لو عنده رصيد دقائق هيدخل بيه على طول، ولو مفيش هتختار باقة.</p>
+        <div class="list">
+          ${list.map((c) => `<div class="row" onclick="pickCustomer('${c.id}')" style="cursor:pointer">
+            <div class="ico">${initial(c.name)}</div>
+            <div class="txt"><b>${esc(c.name)}</b><span>${c.minutes > 0 ? 'رصيد دقائق ' + hmsShort(c.minutes * 60000) : 'مفيش رصيد دقائق'}</span></div>
+            <div class="bal">${fmtMoney(c.balance)}${c.minutes > 0 ? `<i class="mins">${hmsShort(c.minutes * 60000)}</i>` : ''}</div>
+          </div>`).join('') || '<div class="empty">مفيش عملاء — استخدم «مستخدم جديد»</div>'}
+        </div>`;
+    } else if (loginMode === 'login' && chosen) {
+      body = `
+        <div class="kv" style="margin-top:8px"><span>الحساب</span><b>${esc(chosen.name)}</b></div>
+        <div class="kv"><span>رصيد الدقائق</span><b style="color:${chosen.minutes > 0 ? 'var(--neon)' : 'var(--ink-2)'}">${chosen.minutes > 0 ? hmsShort(chosen.minutes * 60000) : 'صفر'}</b></div>
+        <div class="kv"><span>رصيد الفلوس</span><b>${fmtMoney(chosen.balance)}</b></div>
+        ${chosen.minutes > 0 ? `<div class="btnrow"><button class="btn primary wide" onclick="loginWithMinutes('${pc.id}','${chosen.id}')">ادخل برصيد الدقائق (${hmsShort(chosen.minutes * 60000)})</button></div>` : ''}
+        <div class="hr"></div>
+        <p class="hint" style="margin-top:0">${chosen.minutes > 0 ? 'أو ابدأ جلسة مدفوعة جديدة:' : 'مفيش دقائق متبقية — اختار باقة:'}</p>
+        ${packages}
+        <div class="kv total"><span>المطلوب عند البدء</span><b>${fmtMoney(price)}</b></div>
+        <div class="btnrow"><button class="btn ${chosen.minutes > 0 ? '' : 'primary'} wide" onclick="startSession('${pc.id}')">ابدأ جلسة مدفوعة</button></div>
+        <div class="btnrow"><button class="btn ghost wide" onclick="pickCustomer(null)">رجوع لقائمة العملاء</button></div>`;
+    } else {
+      body = `
+        <div class="field"><label>اسم العميل</label><input class="input" id="cust" placeholder="مثال: أحمد سامي" autocomplete="off"></div>
+        <div class="field"><label>رقم الموبايل (اختياري)</label><input class="input" id="phone" placeholder="01xxxxxxxxx" inputmode="tel" autocomplete="off"></div>
+        ${packages}
         <div class="kv total"><span>المطلوب عند البدء</span><b>${fmtMoney(price)}</b></div>
         <div class="btnrow"><button class="btn primary wide" onclick="startSession('${pc.id}')">ابدأ الجلسة</button></div>
-        <p class="hint">${isOpen ? 'الوقت المفتوح بيتحاسب في الآخر حسب الوقت اللي قعد فيه (أقل من ١٥ دقيقة = ١٥ دقيقة).' : 'الباقة بتخلص لوحدها لما الوقت يخلص، وأي زيادة بتتحاسب بالساعة. هتلاقي تنبيه قبل النهاية بـ٥ دقايق.'}</p>
-      </div>
+        <p class="hint">هيتعمله حساب بالاسم ده. لو قام قبل ما الوقت يخلص، الباقي بيتحول رصيد دقائق في حسابه ويرجع يكمّل بيه في أي وقت — من غير تاريخ انتهاء.</p>`;
+    }
+
+    return sheetWrap(`
+      <div class="sheet-head"><h2>${pc.name}</h2><span class="pill">متاح</span><button class="x" onclick="closeSheet()">✕</button></div>
+      ${seg}
+      <div class="card">${body}</div>
       <div class="card"><h3>مواصفات الجهاز</h3><div class="muted">${pc.spec}</div></div>
     `);
   }
@@ -1047,21 +1092,40 @@ function toggleFlat() { ui.flat = !ui.flat; saveFlat(); render(); toast(ui.flat 
 function startSession(pcId) {
   const pc = state.pcs.find((p) => p.id === pcId);
   if (!pc || pc.session) return;
-  const cust = ui.custId ? customerById(ui.custId) : null;
+  let cust = ui.custId ? customerById(ui.custId) : null;
   const nameEl = document.getElementById('cust');
   const phoneEl = document.getElementById('phone');
   const name = cust ? cust.name : ((nameEl && nameEl.value.trim()) || 'عميل');
   const phone = cust ? cust.phone : ((phoneEl && phoneEl.value.trim()) || '');
+  if (!cust) {
+    cust = { id: uid('c'), name, phone, balance: 0, minutes: 0, createdAt: Date.now() };
+    state.customers.push(cust);
+  }
   const isOpen = ui.mode === 'open';
   const pkg = PACKAGES.find((p) => p.id === ui.mode) || PACKAGES[0];
   pc.session = newSession(pc, {
-    customer: name, customerId: cust ? cust.id : null, phone,
+    customer: name, customerId: cust.id, phone,
     mode: isOpen ? 'open' : 'package',
     minutes: isOpen ? 0 : pkg.minutes,
     price: isOpen ? 0 : pkg.price,
   });
   save(); closeSheet(); render();
   toast(`بدأت جلسة على ${pc.name} — ${name}`);
+}
+
+function setLoginMode(m) { ui.loginMode = m; ui.custId = null; renderSheet(); }
+
+function loginWithMinutes(pcId, custId) {
+  const pc = state.pcs.find((p) => p.id === pcId);
+  const c = customerById(custId);
+  if (!pc || !c || pc.session || !c.minutes) return;
+  pc.session = newSession(pc, {
+    customer: c.name, customerId: c.id, phone: c.phone,
+    mode: 'package', minutes: c.minutes, price: 0, fromBalance: true,
+  });
+  c.minutes = 0;
+  save(); closeSheet(); render();
+  toast(`دخل ${c.name} برصيد ${hmsShort(pc.session.minutes * 60000)}`);
 }
 
 function addTime(sessionId, mins) {
@@ -1115,8 +1179,9 @@ function endSession(sessionId) {
   s.status = 'ended';
   s.endedAt = Date.now();
   s.reason = 'manual';
+  const back = creditRemaining(s);
   save(); render(); renderSheet();
-  toast('الجلسة خلصت — جاهزة للمحاسبة');
+  toast(back > 0 ? `اتحول ${back} دقيقة رصيد للعميل` : 'الجلسة خلصت — جاهزة للمحاسبة');
 }
 
 function collect(sessionId, method) {
@@ -1126,6 +1191,7 @@ function collect(sessionId, method) {
   const total = billTotal(s);
   const cust = customerById(s.customerId);
   const byCredit = method === 'رصيد' && cust;
+  creditRemaining(s);
 
   if (byCredit && cust.balance < total) { toast('الرصيد مش كافي — حصّل نقدي'); return; }
 
