@@ -338,6 +338,12 @@ body{
 .seg button.on{background:var(--neon-dim);color:var(--neon);box-shadow:0 0 18px -10px rgba(34,211,238,.9)}
 .mins{display:block;font-style:normal;font-size:10px;font-weight:800;color:var(--amber);margin-top:3px}
 
+/* ---------- صالة 3D ---------- */
+.hall3d{position:relative;height:58vh;min-height:340px;max-height:560px;border-radius:16px;overflow:hidden;
+  border:1px solid var(--line-2);background:#05070b;box-shadow:0 0 40px -20px rgba(34,211,238,.55) inset}
+.hall3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.mode2d .hall3d{display:none}
+
 </style>
 </head>
 <body>
@@ -346,6 +352,7 @@ body{
 <div id="app"></div>
 <div id="sheet-root"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="three.min.js"></script>
 <script>
 /* أيقونات الألعاب الرسمية — مولّدة تلقائياً من assets/games (WebP 128x128) */
 const GAME_ICONS = {
@@ -434,7 +441,7 @@ const pkgLabel = (mins) => {
 
 /* ---------------- state ---------------- */
 let state;
-let ui = { view: 'pcs', sheet: null, mode: 'p60', custId: null, flat: false, orderOpen: false };
+let ui = { view: 'pcs', sheet: null, mode: 'p60', custId: null, mode3d: true, orderOpen: false };
 
 function newSession(pc, opts) {
   return {
@@ -521,7 +528,12 @@ function seed() {
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { state = JSON.parse(raw); ui.flat = localStorage.getItem(STORE_KEY + '.flat') === '1'; return; }
+    if (raw) {
+      state = JSON.parse(raw);
+      const m = localStorage.getItem(STORE_KEY + '.mode3d');
+      ui.mode3d = m === null ? true : m === '1';
+      return;
+    }
   } catch (e) { /* ignore */ }
   state = seed();
   save();
@@ -529,9 +541,7 @@ function load() {
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
 }
-function saveFlat() {
-  try { localStorage.setItem(STORE_KEY + '.flat', ui.flat ? '1' : '0'); } catch (e) { /* ignore */ }
-}
+
 
 /* ---------------- money math ---------------- */
 const menuItem = (id) => MENU.find((m) => m.id === id) || { name: '؟', price: 0 };
@@ -603,10 +613,11 @@ const todayTopups = () => state.drawer.filter((d) => d.dir === 'in' && d.cat ===
    ============================================================ */
 
 function render() {
-  document.body.classList.toggle('flat', !!ui.flat);
+  document.body.classList.toggle('mode2d', !ui.mode3d);
   $('#app').innerHTML = headerHTML() + `<div class="view view-${ui.view}">${viewHTML()}</div>` + navHTML() + footHTML();
   renderSheet();
   paintLive();
+  if (typeof syncHall === 'function') syncHall();
 }
 
 function headerHTML() {
@@ -622,7 +633,7 @@ function headerHTML() {
         </div>
       </div>
       <div class="hdr-spacer"></div>
-      <button class="mode-btn ${ui.flat ? '' : 'on'}" onclick="toggleFlat()" title="تبديل العرض ثلاثي الأبعاد">3D</button>
+      <button class="mode-btn ${ui.mode3d ? 'on' : ''}" onclick="toggle3D()" title="تبديل الصالة ثلاثية الأبعاد">${ui.mode3d ? '3D' : '2D'}</button>
       <div class="clock">
         <b data-clock>${clockText()}</b>
         <span>${new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
@@ -658,11 +669,14 @@ function pcsView() {
     <div class="stat due"><b>${due}</b><span>محاسبة</span></div>
   </div>
   <div class="sect"><h2>الصالة</h2><i class="ln"></i><span class="tag">${state.pcs.length} جهاز · دخل اليوم ${todayRevenue()}</span></div>
-  <div class="hall">
-    <div class="floor"></div>
-    <div class="grid">${state.pcs.map((pc, i) => pcCard(pc, i)).join('')}</div>
-  </div>
-  <p class="hint">اضغط على أي جهاز تفتح تفاصيله: تبدأ جلسة، تضيف وقت، توقف مؤقت، تطلب من الكافيتريا، أو تحاسب.</p>`;
+  ${(typeof use3D === 'function' && use3D())
+    ? `<div class="hall3d" id="hall3d"></div>
+       <p class="hint">اسحب بإصبعك تلف الصالة، وقرّب بإصبعين. اضغط على أي جهاز تفتح شاشته: تبدأ جلسة، تضيف وقت، توقف مؤقت، أو تحاسب.</p>`
+    : `<div class="hall">
+         <div class="floor"></div>
+         <div class="grid">${state.pcs.map((pc, i) => pcCard(pc, i)).join('')}</div>
+       </div>
+       <p class="hint">اضغط على أي جهاز تفتح تفاصيله: تبدأ جلسة، تضيف وقت، توقف مؤقت، تطلب من الكافيتريا، أو تحاسب.</p>`}`;
 }
 
 function pcCard(pc, i) {
@@ -1087,7 +1101,7 @@ function openTopup(id) { ui.sheet = { type: 'topup', id }; renderSheet(); }
 function closeSheet() { ui.sheet = null; renderSheet(); }
 function setMode(m) { ui.mode = m; renderSheet(); }
 function pickCustomer(id) { ui.custId = id; renderSheet(); }
-function toggleFlat() { ui.flat = !ui.flat; saveFlat(); render(); toast(ui.flat ? 'العرض العادي' : 'العرض ثلاثي الأبعاد'); }
+
 
 function startSession(pcId) {
   const pc = state.pcs.find((p) => p.id === pcId);
@@ -1293,6 +1307,446 @@ function toast(msg) {
 
 
 /* ============================================================
+   الجزء ٥: صالة 3D حقيقية (three.js) — كاميرا بتلف، أجهزة مجسمة
+   ============================================================ */
+
+const HALL = {
+  scene: null, camera: null, renderer: null, raf: 0,
+  desks: [], labels: [], screen: null, screenCtx: null, screenTex: null,
+  cam: { theta: 0.55, phi: 1.02, r: 14, target: null },
+  interacted: false, lastMove: 0, container: null,
+  pointers: new Map(), pinchStart: 0, downPt: null, moved: 0,
+};
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+  } catch (e) { return false; }
+}
+
+function use3D() { return !!ui.mode3d && hasWebGL() && typeof THREE !== 'undefined'; }
+
+/* ---------- تسميات فوق الأجهزة ---------- */
+function makeLabel(pc) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 160;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.7, 0.85, 1);
+  sprite.userData = { pcId: pc.id, canvas, tex };
+  return sprite;
+}
+
+function drawLabel(sprite, pc, t) {
+  const { canvas, tex } = sprite.userData;
+  const ctx = canvas.getContext('2d');
+  const s = pc.session;
+  const st = pcState(pc);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // خلفية
+  const bg = st === 'free' ? 'rgba(10,17,25,.82)' : st === 'due' ? 'rgba(38,26,8,.88)' : st === 'paused' ? 'rgba(36,28,8,.88)' : 'rgba(6,26,34,.9)';
+  const border = st === 'free' ? 'rgba(120,150,165,.45)' : st === 'due' || st === 'paused' ? 'rgba(245,165,36,.8)' : 'rgba(34,211,238,.85)';
+  roundRect(ctx, 8, 8, 304, 144, 22);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = border; ctx.stroke();
+
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e8f4fa';
+  ctx.font = '700 40px Cairo, system-ui, sans-serif';
+  ctx.fillText(pc.name, 288, 60);
+
+  ctx.textAlign = 'left';
+  ctx.font = '700 30px Cairo, system-ui, sans-serif';
+  ctx.fillStyle = st === 'free' ? '#8ea6b4' : st === 'due' || st === 'paused' ? '#f5a524' : '#22d3ee';
+  ctx.fillText(st === 'free' ? 'متاح' : st === 'due' ? 'محاسبة' : st === 'paused' ? 'موقوف' : 'شغال', 32, 58);
+
+  ctx.textAlign = 'right';
+  if (!s) {
+    ctx.fillStyle = '#5d7482';
+    ctx.font = '600 30px Cairo, system-ui, sans-serif';
+    ctx.fillText('جاهز للجلسة', 288, 116);
+  } else if (s.status === 'ended') {
+    ctx.fillStyle = '#f5a524';
+    ctx.font = '800 44px Cairo, system-ui, sans-serif';
+    ctx.fillText(fmtMoney(billTotal(s, t)), 288, 120);
+    ctx.fillStyle = '#8ea6b4';
+    ctx.font = '600 26px Cairo, system-ui, sans-serif';
+    ctx.fillText(esc(s.customer), 96, 118);
+  } else {
+    ctx.fillStyle = st === 'paused' || isWarning(s, t) ? '#f5a524' : '#22d3ee';
+    ctx.font = '800 48px ui-monospace, monospace';
+    ctx.fillText(s.mode === 'package' ? hms(remainingMs(s, t)) : hms(elapsedMs(s, t)), 288, 122);
+    ctx.fillStyle = '#8ea6b4';
+    ctx.font = '600 24px Cairo, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(esc(s.customer).slice(0, 16), 30, 118);
+  }
+  tex.needsUpdate = true;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/* ---------- بناء الصالة ---------- */
+function mountHall() {
+  const el = document.getElementById('hall3d');
+  if (!el || !use3D()) return;
+  if (HALL.scene) { HALL.container = el; el.appendChild(HALL.renderer.domElement); resizeHall(); return; }
+
+  HALL.container = el;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x05070b, 16, 34);
+
+  const camera = new THREE.PerspectiveCamera(52, el.clientWidth / el.clientHeight, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(el.clientWidth, el.clientHeight);
+  renderer.setClearColor(0x05070b, 1);
+  el.appendChild(renderer.domElement);
+
+  HALL.scene = scene; HALL.camera = camera; HALL.renderer = renderer;
+  HALL.cam.target = new THREE.Vector3(0, 0.7, 0.2);
+
+  // أرضية
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 16),
+    new THREE.MeshStandardMaterial({ color: 0x070d14, roughness: 0.85, metalness: 0.15 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  const grid = new THREE.GridHelper(22, 22, 0x1b6b7d, 0x0e3540);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.55;
+  grid.position.y = 0.012;
+  scene.add(grid);
+
+  // حيطة خلفية + جانبية
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x0a121b, roughness: 1, metalness: 0 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(22, 6), wallMat);
+  back.position.set(0, 3, -6.2);
+  scene.add(back);
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), wallMat);
+  side.rotation.y = Math.PI / 2;
+  side.position.set(-10.4, 3, 0);
+  scene.add(side);
+
+  // شرايط نيون
+  const stripMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const strip1 = new THREE.Mesh(new THREE.BoxGeometry(20, 0.06, 0.06), stripMat);
+  strip1.position.set(0, 2.6, -6.1);
+  scene.add(strip1);
+  const strip2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 15), stripMat);
+  strip2.position.set(-10.3, 2.6, 0);
+  scene.add(strip2);
+  const strip3 = new THREE.Mesh(new THREE.BoxGeometry(20, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0x0a8ea8 }));
+  strip3.position.set(0, 0.06, -6.1);
+  scene.add(strip3);
+
+  // إضاءة
+  scene.add(new THREE.AmbientLight(0x2a4a5a, 1.1));
+  const dir = new THREE.DirectionalLight(0xbfefff, 0.55);
+  dir.position.set(4, 10, 6);
+  scene.add(dir);
+  const p1 = new THREE.PointLight(0x22d3ee, 1.1, 20, 2);
+  p1.position.set(-5, 3.2, -2);
+  scene.add(p1);
+  const p2 = new THREE.PointLight(0x22d3ee, 0.9, 20, 2);
+  p2.position.set(5, 3.2, 2);
+  scene.add(p2);
+
+  // شاشة الحائط
+  const scrCanvas = document.createElement('canvas');
+  scrCanvas.width = 640; scrCanvas.height = 240;
+  const scrTex = new THREE.CanvasTexture(scrCanvas);
+  const scr = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.4, 2.4),
+    new THREE.MeshBasicMaterial({ map: scrTex })
+  );
+  scr.position.set(3.2, 2.6, -6.15);
+  scene.add(scr);
+  HALL.screen = scr; HALL.screenCtx = scrCanvas.getContext('2d'); HALL.screenTex = scrTex;
+
+  // الأجهزة
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x111c27, roughness: 0.7, metalness: 0.25 });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x0b141d, roughness: 0.9 });
+  const monMat = new THREE.MeshStandardMaterial({ color: 0x0d1720, roughness: 0.6, metalness: 0.3 });
+  const chairMat = new THREE.MeshStandardMaterial({ color: 0x0f1a24, roughness: 0.9 });
+
+  state.pcs.forEach((pc, i) => {
+    const col = i % 4, row = Math.floor(i / 4);
+    const g = new THREE.Group();
+    g.position.set(-3.9 + col * 2.6, 0, -2.6 + row * 2.9);
+
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.85), deskMat);
+    top.position.y = 0.76;
+    g.add(top);
+    [-0.75, 0.75].forEach((x) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.76, 0.75), legMat);
+      leg.position.set(x, 0.38, 0);
+      g.add(leg);
+    });
+
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.09), monMat);
+    stand.position.set(0, 0.9, -0.18);
+    g.add(stand);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.46, 0.05), monMat);
+    panel.position.set(0, 1.24, -0.18);
+    g.add(panel);
+
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.7, 0.38),
+      new THREE.MeshBasicMaterial({ color: 0x0d3b45 })
+    );
+    screen.position.set(0, 1.24, -0.148);
+    screen.userData = { pcId: pc.id };
+    g.add(screen);
+
+    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.16), monMat);
+    kb.position.set(0, 0.8, 0.18);
+    g.add(kb);
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.5), chairMat);
+    seat.position.set(0, 0.46, 0.72);
+    g.add(seat);
+    const backRest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.07), chairMat);
+    backRest.position.set(0, 0.7, 0.96);
+    g.add(backRest);
+
+    const label = makeLabel(pc);
+    label.position.set(0, 1.78, -0.1);
+    g.add(label);
+    HALL.labels.push(label);
+
+    scene.add(g);
+    HALL.desks.push({ pcId: pc.id, group: g, screen });
+  });
+
+  applyCamera();
+  bindHallInput();
+  animateHall();
+}
+
+function applyCamera() {
+  const { theta, phi, r, target } = HALL.cam;
+  const c = HALL.camera;
+  c.position.set(
+    target.x + r * Math.sin(phi) * Math.sin(theta),
+    target.y + r * Math.cos(phi),
+    target.z + r * Math.sin(phi) * Math.cos(theta)
+  );
+  c.lookAt(target);
+}
+
+function resizeHall() {
+  const el = HALL.container;
+  if (!el || !HALL.renderer) return;
+  const w = el.clientWidth, h = el.clientHeight;
+  if (!w || !h) return;
+  HALL.camera.aspect = w / h;
+  HALL.camera.updateProjectionMatrix();
+  HALL.renderer.setSize(w, h);
+}
+
+function bindHallInput() {
+  const el = HALL.renderer.domElement;
+  el.style.touchAction = 'none';
+
+  const onDown = (e) => {
+    HALL.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    HALL.downPt = { x: e.clientX, y: e.clientY };
+    HALL.moved = 0;
+    HALL.interacted = true;
+    HALL.lastMove = Date.now();
+    el.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e) => {
+    const prev = HALL.pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    HALL.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    HALL.moved += Math.abs(dx) + Math.abs(dy);
+    if (HALL.pointers.size === 1) {
+      HALL.cam.theta -= dx * 0.006;
+      HALL.cam.phi = Math.max(0.35, Math.min(1.32, HALL.cam.phi - dy * 0.005));
+    } else if (HALL.pointers.size === 2) {
+      const pts = [...HALL.pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (HALL.pinchStart) {
+        HALL.cam.r = Math.max(6, Math.min(22, HALL.cam.r * (HALL.pinchStart / d)));
+      }
+      HALL.pinchStart = d;
+    }
+    HALL.lastMove = Date.now();
+    applyCamera();
+  };
+  const onUp = (e) => {
+    HALL.pointers.delete(e.pointerId);
+    if (HALL.pointers.size < 2) HALL.pinchStart = 0;
+    if (HALL.downPt && HALL.moved < 8) pickDesk(e.clientX, e.clientY);
+    HALL.downPt = null;
+  };
+  const onWheel = (e) => {
+    e.preventDefault();
+    HALL.cam.r = Math.max(6, Math.min(22, HALL.cam.r * (1 + e.deltaY * 0.0012)));
+    HALL.interacted = true;
+    HALL.lastMove = Date.now();
+    applyCamera();
+  };
+
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('wheel', onWheel, { passive: false });
+  HALL._unbind = () => {
+    el.removeEventListener('pointerdown', onDown);
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerup', onUp);
+    el.removeEventListener('pointercancel', onUp);
+    el.removeEventListener('wheel', onWheel);
+  };
+}
+
+function pickDesk(clientX, clientY) {
+  const el = HALL.renderer.domElement;
+  const rect = el.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(ndc, HALL.camera);
+  const targets = HALL.desks.map((d) => d.screen);
+  const hit = ray.intersectObjects(targets, false)[0];
+  if (hit) {
+    const pcId = hit.object.userData.pcId;
+    if (pcId) openPC(pcId);
+  }
+}
+
+function animateHall() {
+  const loop = () => {
+    HALL.raf = requestAnimationFrame(loop);
+    const idle = Date.now() - HALL.lastMove > 2500;
+    if (!HALL.interacted || idle) HALL.cam.theta += 0.0012;
+    if (!HALL.interacted || idle) applyCamera();
+    HALL.renderer.render(HALL.scene, HALL.camera);
+  };
+  cancelAnimationFrame(HALL.raf);
+  loop();
+}
+
+function disposeHall() {
+  cancelAnimationFrame(HALL.raf);
+  if (HALL._unbind) { HALL._unbind(); HALL._unbind = null; }
+  if (HALL.renderer && HALL.renderer.domElement && HALL.renderer.domElement.parentNode) {
+    HALL.renderer.domElement.parentNode.removeChild(HALL.renderer.domElement);
+  }
+  if (HALL.scene) {
+    HALL.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (o.material.map) o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+  }
+  HALL.scene = null; HALL.camera = null; HALL.renderer = null;
+  HALL.desks = []; HALL.labels = [];
+}
+
+/* ---------- تحديث الحالة على الشاشات ---------- */
+function updateHall() {
+  if (!HALL.scene) return;
+  const t = Date.now();
+  state.pcs.forEach((pc) => {
+    const d = HALL.desks.find((x) => x.pcId === pc.id);
+    if (!d) return;
+    const st = pcState(pc);
+    const col = st === 'free' ? 0x0d2b33 : st === 'due' ? 0x3a2a08 : st === 'paused' ? 0x3a2f08 : (isWarning(pc.session, t) ? 0x3a2a08 : 0x0f6f86);
+    d.screen.material.color.setHex(col);
+  });
+  HALL.labels.forEach((sp) => {
+    const pc = state.pcs.find((p) => p.id === sp.userData.pcId);
+    if (pc) drawLabel(sp, pc, t);
+  });
+  drawWallScreen();
+}
+
+function drawWallScreen() {
+  if (!HALL.screenCtx) return;
+  const ctx = HALL.screenCtx;
+  const W = 640, H = 240;
+  const run = pcsRunning().filter((p) => !p.session.pausedAt).length;
+  const paused = pcsRunning().filter((p) => p.session.pausedAt).length;
+  const due = pcsDue().length;
+  const free = state.pcs.length - run - paused - due;
+
+  ctx.fillStyle = '#050d13';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(34,211,238,.5)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
+
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = '800 46px Cairo, system-ui, sans-serif';
+  ctx.fillText('نيون سايبر', W - 34, 72);
+
+  ctx.fillStyle = '#8ea6b4';
+  ctx.font = '700 28px Cairo, system-ui, sans-serif';
+  ctx.fillText('دخل اليوم', W - 34, 122);
+  ctx.fillStyle = '#e8f4fa';
+  ctx.font = '800 44px Cairo, system-ui, sans-serif';
+  ctx.fillText(fmtMoney(todayRevenue()), W - 34, 176);
+
+  ctx.textAlign = 'left';
+  ctx.font = '700 26px Cairo, system-ui, sans-serif';
+  ctx.fillStyle = '#22d3ee'; ctx.fillText(`شغال ${run}`, 34, 90);
+  ctx.fillStyle = '#f5a524'; ctx.fillText(`موقوف ${paused}`, 34, 128);
+  ctx.fillStyle = '#8ea6b4'; ctx.fillText(`متاح ${free}`, 34, 166);
+  ctx.fillStyle = '#f2555a'; ctx.fillText(`محاسبة ${due}`, 34, 204);
+
+  HALL.screenTex.needsUpdate = true;
+}
+
+/* ---------- تشغيل/إيقاف حسب الشاشة ---------- */
+function syncHall() {
+  if (ui.view === 'pcs' && use3D()) {
+    mountHall();
+    updateHall();
+  } else if (HALL.scene) {
+    disposeHall();
+  }
+}
+
+function toggle3D() {
+  ui.mode3d = !ui.mode3d;
+  try { localStorage.setItem(STORE_KEY + '.mode3d', ui.mode3d ? '1' : '0'); } catch (e) {}
+  render();
+  toast(ui.mode3d ? 'صالة 3D' : 'عرض ثنائي الأبعاد');
+}
+
+
+/* ============================================================
    الجزء ٤: التحديث الحي والتشغيل
    ============================================================ */
 
@@ -1354,6 +1808,7 @@ function tick() {
 
   if (changed) { save(); render(); if (warnMsg) toast(warnMsg); else if (!warnMsg) toast('خلص وقت جهاز — محتاج محاسبة'); return; }
   paintLive();
+  if (typeof updateHall === 'function') updateHall();
 }
 
 /* ---------------- أيقونات ---------------- */
@@ -1368,6 +1823,7 @@ function svgChart() { return '<svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M
 load();
 render();
 setInterval(tick, 1000);
+window.addEventListener('resize', () => { if (typeof resizeHall === 'function') resizeHall(); });
 
 </script>
 <script>
