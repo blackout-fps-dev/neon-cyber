@@ -344,6 +344,14 @@ body{
 .hall3d canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
 .mode2d .hall3d{display:none}
 
+/* ---- حالة المزامنة ---- */
+.sync-badge{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:90;
+  font-size:12px;padding:6px 12px;border-radius:999px;background:rgba(8,12,20,.92);border:1px solid rgba(56,189,248,.45);
+  color:#7dd3fc;backdrop-filter:blur(8px);pointer-events:none}
+.sync-badge.off{border-color:rgba(251,191,36,.6);color:#fbbf24}
+.grid.pick{grid-template-columns:1fr;gap:8px}
+.grid.pick .btn{justify-content:flex-start;text-align:right}
+
 </style>
 </head>
 <body>
@@ -353,6 +361,7 @@ body{
 <div id="sheet-root"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="three.min.js"></script>
+<script src="supabase.js"></script>
 <script>
 /* أيقونات الألعاب الرسمية — مولّدة تلقائياً من assets/games (WebP 128x128) */
 const GAME_ICONS = {
@@ -433,7 +442,9 @@ const hmsShort = (ms) => {
   const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60);
   return h > 0 ? `${h} س ${pad2(m)} د` : `${m} د`;
 };
-const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+const uid = (p) => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pkgLabel = (mins) => {
   const p = PACKAGES.find((x) => x.minutes === mins);
   return p ? p.label : hmsShort(mins * 60000);
@@ -462,25 +473,24 @@ function seed() {
     pcs.push({ id: 'pc' + i, name: 'PC ' + pad2(i), spec: SPECS[(i - 1) % SPECS.length], session: null });
   }
 
-  const customers = [
-    { id: 'c1', name: 'أحمد سامي',      phone: '0100 111 2233', balance: 85,  minutes: 25, createdAt: t - 30 * 86400000 },
-    { id: 'c2', name: 'محمود عبد الله', phone: '0111 222 3344', balance: 40,  minutes: 0,  createdAt: t - 12 * 86400000 },
-    { id: 'c3', name: 'كريم فتحي',      phone: '0122 333 4455', balance: 150, minutes: 45, createdAt: t - 6 * 86400000 },
-    { id: 'c4', name: 'يوسف حسن',       phone: '',              balance: 20,  minutes: 0,  createdAt: t - 2 * 86400000 },
-  ];
+  const c1 = { id: uid('c'), name: 'أحمد سامي',      phone: '0100 111 2233', balance: 85,  minutes: 25, createdAt: t - 30 * 86400000 };
+  const c2 = { id: uid('c'), name: 'محمود عبد الله', phone: '0111 222 3344', balance: 40,  minutes: 0,  createdAt: t - 12 * 86400000 };
+  const c3 = { id: uid('c'), name: 'كريم فتحي',      phone: '0122 333 4455', balance: 150, minutes: 45, createdAt: t - 6 * 86400000 };
+  const c4 = { id: uid('c'), name: 'يوسف حسن',       phone: '',              balance: 20,  minutes: 0,  createdAt: t - 2 * 86400000 };
+  const customers = [c1, c2, c3, c4];
 
   pcs[2].session = newSession(pcs[2], {
-    customer: 'أحمد سامي', customerId: 'c1', phone: '0100 111 2233',
+    customer: 'أحمد سامي', customerId: c1.id, phone: '0100 111 2233',
     mode: 'open', startedAt: t - 47 * 60000, game: 'fc25',
     orders: [{ menuId: 'tea', qty: 2 }, { menuId: 'energy', qty: 1 }],
   });
   pcs[4].session = newSession(pcs[4], {
-    customer: 'محمود عبد الله', customerId: 'c2',
+    customer: 'محمود عبد الله', customerId: c2.id,
     mode: 'package', minutes: 180, price: 50, startedAt: t - 80 * 60000, game: 'cs2',
     orders: [{ menuId: 'tea', qty: 1 }, { menuId: 'sand1', qty: 1 }],
   });
   pcs[6].session = newSession(pcs[6], {
-    customer: 'كريم فتحي', customerId: 'c3',
+    customer: 'كريم فتحي', customerId: c3.id,
     mode: 'package', minutes: 60, price: 20, startedAt: t - 66 * 60000, game: 'gta5',
     orders: [{ menuId: 'nescafe', qty: 1 }],
   });
@@ -489,7 +499,7 @@ function seed() {
   pcs[6].session.reason = 'timeout';
 
   pcs[8].session = newSession(pcs[8], {
-    customer: 'يوسف حسن', customerId: 'c4',
+    customer: 'يوسف حسن', customerId: c4.id,
     mode: 'package', minutes: 60, price: 20, startedAt: t - 190 * 60000, game: 'pubg',
     orders: [{ menuId: 'energy', qty: 1 }, { menuId: 'fries', qty: 1 }],
   });
@@ -505,11 +515,11 @@ function seed() {
   pcs[10].session.orders = [{ menuId: 'coffee', qty: 1 }];
 
   const closed = [
-    { pcName: 'PC 01', customer: 'مصطفى كامل', minutes: 120, timeCost: 40, ordersTotal: 30, total: 70,  paidAt: t - 5.5 * 3600000, method: 'نقدي' },
-    { pcName: 'PC 04', customer: 'زياد',       minutes: 60,  timeCost: 20, ordersTotal: 15, total: 35,  paidAt: t - 4.2 * 3600000, method: 'نقدي' },
-    { pcName: 'PC 06', customer: 'عمرو',       minutes: 180, timeCost: 50, ordersTotal: 45, total: 95,  paidAt: t - 3.1 * 3600000, method: 'رصيد' },
-    { pcName: 'PC 10', customer: 'حسن علي',    minutes: 60,  timeCost: 20, ordersTotal: 5,  total: 25,  paidAt: t - 2.4 * 3600000, method: 'نقدي' },
-    { pcName: 'PC 02', customer: 'سيف',        minutes: 240, timeCost: 70, ordersTotal: 60, total: 130, paidAt: t - 1.2 * 3600000, method: 'نقدي' },
+    { id: uid('cs'), pcName: 'PC 01', customer: 'مصطفى كامل', minutes: 120, timeCost: 40, ordersTotal: 30, total: 70,  paidAt: t - 5.5 * 3600000, method: 'نقدي' },
+    { id: uid('cs'), pcName: 'PC 04', customer: 'زياد',       minutes: 60,  timeCost: 20, ordersTotal: 15, total: 35,  paidAt: t - 4.2 * 3600000, method: 'نقدي' },
+    { id: uid('cs'), pcName: 'PC 06', customer: 'عمرو',       minutes: 180, timeCost: 50, ordersTotal: 45, total: 95,  paidAt: t - 3.1 * 3600000, method: 'رصيد' },
+    { id: uid('cs'), pcName: 'PC 10', customer: 'حسن علي',    minutes: 60,  timeCost: 20, ordersTotal: 5,  total: 25,  paidAt: t - 2.4 * 3600000, method: 'نقدي' },
+    { id: uid('cs'), pcName: 'PC 02', customer: 'سيف',        minutes: 240, timeCost: 70, ordersTotal: 60, total: 130, paidAt: t - 1.2 * 3600000, method: 'نقدي' },
   ];
 
   const drawer = [{ id: uid('d'), dir: 'in', cat: 'opening', amount: 500, label: 'رصيد افتتاحي', at: t - 6 * 3600000 }];
@@ -898,6 +908,7 @@ function renderSheet() {
   else if (ui.sheet.type === 'order') root.innerHTML = orderSheet(ui.sheet.id);
   else if (ui.sheet.type === 'expense') root.innerHTML = expenseSheet();
   else if (ui.sheet.type === 'topup') root.innerHTML = topupSheet(ui.sheet.id);
+  else if (ui.sheet.type === 'transfer') root.innerHTML = transferSheet(ui.sheet.id);
 }
 
 function sheetWrap(inner) {
@@ -1005,6 +1016,9 @@ function pcSheet(pcId) {
        <div class="btnrow">
          <button class="btn wide" onclick="openOrder('${pc.id}')">طلب كافيتريا</button>
          <button class="btn primary wide" onclick="endSession('${s.id}')">إنهاء الجلسة</button>
+       </div>
+       <div class="btnrow">
+         <button class="btn ghost wide" onclick="openTransfer('${s.id}')">🔀 نقل الجلسة لجهاز تاني</button>
        </div>`
     : `<div class="btnrow"><button class="btn primary wide" onclick="collect('${s.id}','نقدي')">تحصيل ${fmtMoney(billTotal(s))} نقدي</button></div>
        ${cust ? `<div class="btnrow"><button class="btn wide" onclick="collect('${s.id}','رصيد')" ${cust.balance < billTotal(s) ? 'disabled' : ''}>خصم من رصيد ${esc(cust.name)} (${fmtMoney(cust.balance)})</button></div>` : ''}
@@ -1210,7 +1224,7 @@ function collect(sessionId, method) {
   if (byCredit && cust.balance < total) { toast('الرصيد مش كافي — حصّل نقدي'); return; }
 
   state.closed.push({
-    pcName: pc.name, customer: s.customer,
+    id: uid('cs'), pcName: pc.name, customer: s.customer,
     minutes: Math.max(1, Math.round(elapsedMs(s) / 60000)),
     timeCost: Math.round(timeCost(s)), ordersTotal: ordersTotal(s),
     total, paidAt: Date.now(), method: byCredit ? 'رصيد' : 'نقدي',
@@ -1750,6 +1764,259 @@ function toggle3D() {
 
 
 /* ============================================================
+   الجزء ٥: السيرفر (Supabase) — قراءة وكتابة ومزامنة لحظية
+   ============================================================ */
+
+const SB_URL = 'https://uffzajijdcfywjenvgjb.supabase.co';
+const SB_KEY = 'sb_publishable_6XsfaWqlhdveWGJh1pkASg_AwUYg9VH';
+
+const sync = { ready: false, online: false, pushing: false, dirty: false, last: {}, pushTimer: null, pullTimer: null, badge: null };
+
+const SB_KEYS = {
+  pcs: (r) => r.id, customers: (r) => r.id, sessions: (r) => r.id,
+  session_orders: (r) => r.session_id + '|' + r.menu_id,
+  drawer: (r) => r.id, closed_sessions: (r) => r.id,
+};
+const SB_CONFLICT = { pcs: 'id', customers: 'id', sessions: 'id', session_orders: 'session_id,menu_id', drawer: 'id', closed_sessions: 'id' };
+
+function sbHeaders(extra) {
+  return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, extra || {});
+}
+
+async function sbReq(path, opts) {
+  const res = await fetch(SB_URL + '/rest/v1/' + path, Object.assign({ headers: sbHeaders() }, opts || {}));
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 160));
+  if (res.status === 204) return null;
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
+}
+
+/* ---------------- تحويل الحالة لصفوف ---------------- */
+function sbRows() {
+  const iso = (t) => (t ? new Date(t).toISOString() : null);
+  const pcs = state.pcs.map((p, i) => ({ id: p.id, name: p.name, spec: p.spec || '', sort: i + 1 }));
+  const customers = (state.customers || []).map((c) => ({
+    id: c.id, name: c.name, phone: c.phone || '', balance: c.balance || 0,
+    minutes: c.minutes || 0, created_at: iso(c.createdAt || Date.now()),
+  }));
+  const sessions = [], orders = [];
+  state.pcs.forEach((p) => {
+    const s = p.session;
+    if (!s) return;
+    sessions.push({
+      id: s.id, pc_id: p.id, customer_id: s.customerId || null, customer_name: s.customer || '',
+      mode: s.mode, minutes: s.minutes || 0, price: s.price || 0, rate: s.rate || RATE,
+      started_at: iso(s.startedAt), ended_at: iso(s.endedAt), paused_at: iso(s.pausedAt),
+      paused_ms: s.pausedMs || 0, status: s.status, reason: s.reason || null, game: s.game || null,
+      from_balance: !!s.fromBalance, credited: !!s.credited, warned: !!s.warned,
+    });
+    (s.orders || []).forEach((o) => orders.push({ session_id: s.id, menu_id: o.menuId, qty: o.qty }));
+  });
+  const drawer = (state.drawer || []).map((d) => ({ id: d.id, dir: d.dir, cat: d.cat, amount: d.amount, label: d.label || '', at: iso(d.at) }));
+  const closed = (state.closed || []).map((c) => ({
+    id: c.id, pc_name: c.pcName, customer: c.customer || '', minutes: c.minutes || 0,
+    time_cost: c.timeCost || 0, orders_total: c.ordersTotal || 0, total: c.total || 0,
+    method: c.method || 'نقدي', paid_at: iso(c.paidAt),
+  }));
+  return { pcs, customers, sessions, session_orders: orders, drawer, closed_sessions: closed };
+}
+
+/* ---------------- الرفع ---------------- */
+async function sbPush() {
+  if (!sync.ready || !sync.online) return;
+  if (sync.pushing) { sync.dirty = true; return; }
+  sync.pushing = true;
+  try {
+    const rows = sbRows();
+    for (const t of Object.keys(rows)) {
+      const key = SB_KEYS[t];
+      const prev = sync.last[t] || {};
+      const cur = {};
+      rows[t].forEach((r) => { cur[key(r)] = r; });
+      const changed = rows[t].filter((r) => JSON.stringify(prev[key(r)]) !== JSON.stringify(r));
+      const removed = Object.keys(prev).filter((k) => !(k in cur));
+
+      if (changed.length) {
+        await sbReq(t + '?on_conflict=' + SB_CONFLICT[t], {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(changed),
+        });
+      }
+      if (removed.length) {
+        if (t === 'session_orders') {
+          const sids = Array.from(new Set(removed.map((k) => k.split('|')[0])));
+          await sbReq('session_orders?session_id=in.(' + sids.join(',') + ')', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+          const back = rows.session_orders.filter((o) => sids.indexOf(o.session_id) >= 0);
+          if (back.length) {
+            await sbReq('session_orders?on_conflict=session_id,menu_id', {
+              method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(back),
+            });
+          }
+        } else {
+          await sbReq(t + '?id=in.(' + removed.join(',') + ')', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+        }
+      }
+      sync.last[t] = cur;
+    }
+    setSyncBadge(true);
+  } catch (e) {
+    console.warn('push failed:', e.message);
+    setSyncBadge(false);
+  }
+  sync.pushing = false;
+  if (sync.dirty) { sync.dirty = false; setTimeout(sbPush, 60); }
+}
+
+/* ---------------- السحب ---------------- */
+async function sbPull(silent) {
+  if (!sync.ready) return false;
+  let d;
+  try {
+    d = await Promise.all([
+      sbReq('pcs?select=*&order=sort'),
+      sbReq('customers?select=*&order=created_at'),
+      sbReq('sessions?select=*'),
+      sbReq('session_orders?select=*'),
+      sbReq('drawer?select=*&order=at'),
+      sbReq('closed_sessions?select=*&order=paid_at'),
+    ]);
+    sync.online = true;
+  } catch (e) {
+    console.warn('pull failed:', e.message);
+    sync.online = false;
+    setSyncBadge(false);
+    return false;
+  }
+
+  const [pcs, custs, sess, orders, drw, closed] = d;
+  if (!pcs.length) { await sbPush(); return false; }   // السيرفر فاضي: ارفع البيانات المحلية
+
+  const next = { pcs: [], customers: [], drawer: [], closed: [] };
+  next.pcs = pcs.map((p) => ({ id: p.id, name: p.name, spec: p.spec, session: null }));
+  const byPc = {};
+  sess.forEach((s) => { byPc[s.pc_id] = s; });
+  next.pcs.forEach((p) => {
+    const s = byPc[p.id];
+    if (!s) return;
+    p.session = {
+      id: s.id, pcId: p.id, customer: s.customer_name, customerId: s.customer_id || null,
+      mode: s.mode, rate: +s.rate || RATE, minutes: s.minutes, price: +s.price,
+      startedAt: +new Date(s.started_at), endedAt: s.ended_at ? +new Date(s.ended_at) : null,
+      status: s.status, reason: s.reason, pausedAt: s.paused_at ? +new Date(s.paused_at) : null,
+      pausedMs: +s.paused_ms || 0, warned: s.warned, fromBalance: s.from_balance, credited: s.credited,
+      game: s.game, orders: [],
+    };
+  });
+  orders.forEach((o) => {
+    const p = next.pcs.find((x) => x.session && x.session.id === o.session_id);
+    if (p) p.session.orders.push({ menuId: o.menu_id, qty: o.qty });
+  });
+  next.customers = custs.map((c) => ({ id: c.id, name: c.name, phone: c.phone, balance: +c.balance, minutes: c.minutes, createdAt: +new Date(c.created_at) }));
+  next.drawer = drw.map((x) => ({ id: x.id, dir: x.dir, cat: x.cat, amount: +x.amount, label: x.label, at: +new Date(x.at) }));
+  next.closed = closed.map((c) => ({ id: c.id, pcName: c.pc_name, customer: c.customer, minutes: c.minutes, timeCost: +c.time_cost, ordersTotal: +c.orders_total, total: +c.total, paidAt: +new Date(c.paid_at), method: c.method }));
+
+  const same = JSON.stringify({ p: state.pcs, c: state.customers, d: state.drawer, x: state.closed })
+    === JSON.stringify({ p: next.pcs, c: next.customers, d: next.drawer, x: next.closed });
+  if (same) { setSyncBadge(true); return true; }
+
+  state.pcs = next.pcs;
+  state.customers = next.customers;
+  state.drawer = next.drawer;
+  state.closed = next.closed;
+  const rows = sbRows();
+  sync.last = {};
+  Object.keys(rows).forEach((t) => { const k = SB_KEYS[t]; sync.last[t] = {}; rows[t].forEach((r) => { sync.last[t][k(r)] = r; }); });
+  _saveLocal();
+  if (!silent) render();
+  setSyncBadge(true);
+  return true;
+}
+
+/* ---------------- شارة الحالة ---------------- */
+function setSyncBadge(ok) {
+  let el = document.getElementById('sync-badge');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'sync-badge';
+    el.className = 'sync-badge';
+    document.body.appendChild(el);
+  }
+  el.textContent = ok ? '☁ متصل بالسيرفر' : '⚠ غير متصل — شغال محلي';
+  el.className = 'sync-badge ' + (ok ? 'ok' : 'off');
+  if (ok) setTimeout(() => { const e = document.getElementById('sync-badge'); if (e && e.classList.contains('ok')) e.remove(); }, 4000);
+}
+
+/* ---------------- التشغيل ---------------- */
+let _saveLocal = save;
+save = function () {
+  _saveLocal();
+  if (!sync.ready) return;
+  clearTimeout(sync.pushTimer);
+  sync.pushTimer = setTimeout(sbPush, 350);
+};
+
+function schedulePull(ms) {
+  clearTimeout(sync.pullTimer);
+  sync.pullTimer = setTimeout(() => sbPull(true), ms || 600);
+}
+
+function syncStart() {
+  if (typeof fetch !== 'function') return;
+  sync.ready = true;
+
+  // مزامنة لحظية لو مكتبة Supabase متاحة
+  if (typeof window.supabase !== 'undefined' && window.supabase.createClient) {
+    try {
+      const client = window.supabase.createClient(SB_URL, SB_KEY);
+      client.channel('neon-cyber-live')
+        .on('postgres_changes', { event: '*', schema: 'public' }, () => schedulePull(400))
+        .subscribe();
+    } catch (e) { console.warn('realtime off:', e.message); }
+  }
+
+  sbPull().then(() => { setInterval(() => { if (document.visibilityState === 'visible') sbPull(true); }, 15000); });
+  window.addEventListener('online', () => { sync.online = true; sbPull(); });
+  window.addEventListener('offline', () => setSyncBadge(false));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sbPull(true); });
+}
+
+/* ---------------- نقل الجلسة بين الأجهزة ---------------- */
+function openTransfer(sessionId) { ui.sheet = { type: 'transfer', id: sessionId }; renderSheet(); }
+
+function transferSheet(sessionId) {
+  const found = findSessionWithPc(sessionId);
+  if (!found) return '';
+  const free = state.pcs.filter((p) => !p.session);
+  return sheetWrap(`
+    <div class="sheet-head"><h2>نقل الجلسة</h2><span class="pill">${found.pc.name}</span><button class="x" onclick="closeSheet()">✕</button></div>
+    <div class="card">
+      <div class="kv"><span>العميل</span><b>${esc(found.s.customer || '—')}</b></div>
+      <div class="kv"><span>الحالة</span><b>${found.s.mode === 'package' ? 'باقة ' + pkgLabel(found.s.minutes) : 'وقت مفتوح'}</b></div>
+      <div class="kv"><span>الوقت</span><b>${found.s.mode === 'package' ? hms(remainingMs(found.s)) + ' باقي' : hms(elapsedMs(found.s)) + ' منقضي'}</b></div>
+    </div>
+    <div class="sect"><h2>اختار جهاز متاح</h2><i class="ln"></i><span class="tag">${free.length} متاح</span></div>
+    ${free.length ? `<div class="grid pick">${free.map((p) => `<button class="btn wide" onclick="doTransfer('${sessionId}','${p.id}')">${p.name}<span class="muted"> · ${p.spec}</span></button>`).join('')}</div>`
+      : `<div class="muted" style="padding:12px 0">مفيش أجهزة متاحة دلوقتي.</div>`}
+  `);
+}
+
+function doTransfer(sessionId, targetId) {
+  const from = state.pcs.find((p) => p.session && p.session.id === sessionId);
+  const to = state.pcs.find((p) => p.id === targetId);
+  if (!from || !to || to.session) return;
+  const s = from.session;
+  s.pcId = to.id;
+  to.session = s;
+  from.session = null;
+  save();
+  closeSheet();
+  render();
+  toast('الجلسة اتنقلت لـ ' + to.name);
+}
+
+
+/* ============================================================
    الجزء ٤: التحديث الحي والتشغيل
    ============================================================ */
 
@@ -1825,6 +2092,7 @@ function svgChart() { return '<svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M
 /* ---------------- تشغيل ---------------- */
 load();
 render();
+if (typeof syncStart === 'function') syncStart();
 setInterval(tick, 1000);
 window.addEventListener('resize', () => { if (typeof resizeHall === 'function') resizeHall(); });
 
