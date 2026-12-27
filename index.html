@@ -1847,8 +1847,10 @@ function can(p) { return !!ME && (PERMS[ME.role] || []).indexOf(p) >= 0; }
 function need(p, msg) { if (can(p)) return true; toast(msg || 'مش مسموح لك بالإجراء ده'); return false; }
 
 async function sbRpc(fn, body) {
+  const h = sbHeaders();
+  if (ME && ME.token) h['x-staff-token'] = ME.token;
   const res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
-    method: 'POST', headers: sbHeaders(), body: JSON.stringify(body || {}),
+    method: 'POST', headers: h, body: JSON.stringify(body || {}),
   });
   const txt = await res.text();
   if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 160));
