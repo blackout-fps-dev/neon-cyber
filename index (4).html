@@ -352,6 +352,34 @@ body{
 .grid.pick{grid-template-columns:1fr;gap:8px}
 .grid.pick .btn{justify-content:flex-start;text-align:right}
 
+
+/* ---------- login gate ---------- */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 16px 44px}
+.login-in{width:100%;max-width:390px}
+.login .logo{width:58px;height:58px;border-radius:18px;margin-bottom:6px}
+.login .logo svg{width:28px;height:28px}
+.login h1{font-size:23px;margin:12px 0 4px;font-weight:800}
+.login p.sub{margin:0 0 20px;color:var(--ink-3);font-size:12px;font-weight:700}
+.login .err{color:#ff9a9d;background:rgba(242,85,90,.10);border:1px solid rgba(242,85,90,.35);border-radius:11px;padding:9px 11px;font-size:12px;font-weight:800;margin-top:12px}
+.card-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2.5px;font-size:16px;text-align:center;font-weight:700;text-transform:uppercase}
+.pin-code{letter-spacing:12px;font-size:22px;text-align:center;font-weight:800}
+.demo-hint{margin-top:18px;font-size:10.5px;color:var(--ink-3);line-height:1.85;border-top:1px dashed rgba(255,255,255,.09);padding-top:12px;font-weight:700}
+.demo-hint b{color:var(--ink-2)}
+/* ---------- who / logout ---------- */
+.who{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
+.who .nm{font-size:11.5px;font-weight:800;color:var(--ink);max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who .rl{font-size:9px;font-weight:800;padding:2px 7px;border-radius:99px;border:1px solid var(--line-2);color:var(--neon);background:var(--neon-dim);white-space:nowrap}
+.who .out{font:inherit;font-size:10px;font-weight:800;padding:4px 8px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink-3);cursor:pointer}
+/* ---------- staff cards ---------- */
+.staff-card{background:linear-gradient(160deg,#0d1620,#080d14);border:1px solid var(--line-2);border-radius:18px;padding:18px;text-align:center;box-shadow:0 0 40px -18px rgba(34,211,238,.8)}
+.staff-card .qr{background:#fff;border-radius:14px;padding:10px;display:inline-block;line-height:0}
+.staff-card .qr svg{width:158px;height:158px;display:block}
+.staff-card h3{margin:14px 0 2px;font-size:17px;font-weight:800;color:var(--ink)}
+.staff-card .role{font-size:11.5px;font-weight:800;color:var(--neon)}
+.staff-card .code{margin-top:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px;letter-spacing:1.8px;color:var(--ink-2)}
+.scan-box{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+.scan-box video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scan-box .bar{padding:14px;display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--ink-2);font-size:12px;font-weight:800}
 </style>
 </head>
 <body>
@@ -362,6 +390,7 @@ body{
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="three.min.js"></script>
 <script src="supabase.js"></script>
+<script src="qr.js"></script>
 <script>
 /* أيقونات الألعاب الرسمية — مولّدة تلقائياً من assets/games (WebP 128x128) */
 const GAME_ICONS = {
@@ -452,7 +481,7 @@ const pkgLabel = (mins) => {
 
 /* ---------------- state ---------------- */
 let state;
-let ui = { view: 'pcs', sheet: null, mode: 'p60', custId: null, mode3d: true, orderOpen: false };
+let ui = { view: 'pcs', sheet: null, mode: 'p60', custId: null, mode3d: true, orderOpen: false, stRole: 'cashier', stCard: '' };
 
 function newSession(pc, opts) {
   return {
@@ -623,6 +652,13 @@ const todayTopups = () => state.drawer.filter((d) => d.dir === 'in' && d.cat ===
    ============================================================ */
 
 function render() {
+  if (!ME) {
+    document.body.classList.remove('mode2d');
+    $('#app').innerHTML = loginHTML();
+    $('#sheet-root').innerHTML = '';
+    if (typeof HALL !== 'undefined' && HALL && HALL.scene && typeof disposeHall === 'function') disposeHall();
+    return;
+  }
   document.body.classList.toggle('mode2d', !ui.mode3d);
   $('#app').innerHTML = headerHTML() + `<div class="view view-${ui.view}">${viewHTML()}</div>` + navHTML() + footHTML();
   renderSheet();
@@ -643,6 +679,8 @@ function headerHTML() {
         </div>
       </div>
       <div class="hdr-spacer"></div>
+      <div class="who"><span class="nm">${esc(ME.name)}</span><span class="rl">${ROLE_LABEL[ME.role] || ME.role}</span>
+        <button class="out" onclick="doLogout()" title="خروج">خروج</button></div>
       <button class="mode-btn ${ui.mode3d ? 'on' : ''}" onclick="toggle3D()" title="تبديل الصالة ثلاثية الأبعاد">${ui.mode3d ? '3D' : '2D'}</button>
       <div class="clock">
         <b data-clock>${clockText()}</b>
@@ -662,6 +700,7 @@ function viewHTML() {
   if (ui.view === 'cafe') return cafeView();
   if (ui.view === 'customers') return customersView();
   if (ui.view === 'drawer') return drawerView();
+  if (ui.view === 'staff') return staffView();
   return reportView();
 }
 
@@ -889,11 +928,12 @@ function navHTML() {
     ${b('customers', 'العملاء', svgUsers())}
     ${b('drawer', 'الخزنة', svgCash())}
     ${b('report', 'التقرير', svgChart())}
+    ${can('staff') ? b('staff', 'الموظفين', svgBadge()) : ''}
   </div></nav>`;
 }
 
 function footHTML() {
-  return `<p class="foot">نسخة تجريبية — البيانات وهمية وبتتسجل على الجهاز نفسه<br>نيون سايبر · نظام إدارة نت كافيه</p>`;
+  return `<p class="foot">نسخة تجريبية — البيانات محفوظة على السيرفر ومتزامنة بين الأجهزة<br>نيون سايبر · نظام إدارة نت كافيه · شاشة الصالة <b>hall.html</b></p>`;
 }
 
 
@@ -909,6 +949,7 @@ function renderSheet() {
   else if (ui.sheet.type === 'expense') root.innerHTML = expenseSheet();
   else if (ui.sheet.type === 'topup') root.innerHTML = topupSheet(ui.sheet.id);
   else if (ui.sheet.type === 'transfer') root.innerHTML = transferSheet(ui.sheet.id);
+  else if (ui.sheet.type === 'staffcard') root.innerHTML = staffCardSheet(ui.sheet.id);
 }
 
 function sheetWrap(inner) {
@@ -1107,7 +1148,7 @@ function topupSheet(custId) {
 }
 
 /* ---------------- الأفعال ---------------- */
-function setView(v) { ui.view = v; render(); }
+function setView(v) { ui.view = v; if (v === 'staff') loadStaffList(); render(); }
 function openPC(id) { ui.sheet = { type: 'pc', id }; ui.mode = 'p60'; ui.custId = null; renderSheet(); }
 function openOrder(id) { ui.sheet = { type: 'order', id }; renderSheet(); }
 function openExpense() { ui.sheet = { type: 'expense' }; renderSheet(); }
@@ -1242,6 +1283,7 @@ function collect(sessionId, method) {
 }
 
 function voidSession(sessionId) {
+  if (!need('void', 'إلغاء الجلسة للمدير بس')) return;
   const found = findSessionWithPc(sessionId);
   if (!found) return;
   if (!confirm('إلغاء الجلسة من غير تحصيل؟')) return;
@@ -1251,6 +1293,7 @@ function voidSession(sessionId) {
 }
 
 function addExpense() {
+  if (!need('expense', 'مصروف الخزنة للمدير بس')) return;
   const label = (document.getElementById('exp-label') || {}).value || '';
   const amount = Number((document.getElementById('exp-amount') || {}).value || 0);
   if (!label.trim() || !amount || amount <= 0) { toast('اكتب السبب والمبلغ'); return; }
@@ -1285,6 +1328,7 @@ function addCustomer() {
 }
 
 function resetDemo() {
+  if (!need('reset', 'تصفير الديمو للمدير بس')) return;
   if (!confirm('تصفير كل البيانات والرجوع للبيانات التجريبية؟')) return;
   state = seed();
   save(); closeSheet(); render();
@@ -1779,6 +1823,268 @@ const SB_KEYS = {
 };
 const SB_CONFLICT = { pcs: 'id', customers: 'id', sessions: 'id', session_orders: 'session_id,menu_id', drawer: 'id', closed_sessions: 'id' };
 
+/* ============================================================
+   الجزء ٦: دخول الموظفين (كارت/QR) والصلاحيات
+   ============================================================ */
+
+const STORE_STAFF = 'neoncyber.staff.v1';
+const ROLE_LABEL = { manager: 'مدير', cashier: 'كاشير' };
+const PERMS = {
+  manager: ['sessions', 'cafe', 'collect', 'customers', 'topup', 'expense', 'void', 'reset', 'staff'],
+  cashier: ['sessions', 'cafe', 'collect', 'customers', 'topup'],
+};
+let ME = null;
+let loginMsg = '';
+let STAFF_LIST = [];
+
+function loadStaff() {
+  try { const raw = localStorage.getItem(STORE_STAFF); if (raw) ME = JSON.parse(raw); } catch (e) { ME = null; }
+}
+function saveStaff() {
+  try { if (ME) localStorage.setItem(STORE_STAFF, JSON.stringify(ME)); else localStorage.removeItem(STORE_STAFF); } catch (e) {}
+}
+function can(p) { return !!ME && (PERMS[ME.role] || []).indexOf(p) >= 0; }
+function need(p, msg) { if (can(p)) return true; toast(msg || 'مش مسموح لك بالإجراء ده'); return false; }
+
+async function sbRpc(fn, body) {
+  const res = await fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST', headers: sbHeaders(), body: JSON.stringify(body || {}),
+  });
+  const txt = await res.text();
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 160));
+  return txt ? JSON.parse(txt) : null;
+}
+
+async function doLogin() {
+  const cardEl = document.getElementById('lg-card');
+  const pinEl = document.getElementById('lg-pin');
+  const card = cardEl ? cardEl.value.trim() : '';
+  const pin = pinEl ? pinEl.value.trim() : '';
+  if (!card || !pin) { loginMsg = 'اكتب رقم الكارت والرقم السري'; render(); return; }
+  const btn = document.getElementById('lg-go');
+  if (btn) { btn.disabled = true; btn.textContent = 'بيدخل…'; }
+  try {
+    const r = await sbRpc('staff_login', { p_card: card, p_pin: pin });
+    if (!r || !r.ok) {
+      loginMsg = (r && r.error === 'card') ? 'الكارت مش معروف — جرب تاني' : 'الرقم السري غلط';
+      render(); return;
+    }
+    ME = { token: r.token, name: r.name, role: r.role, staffId: r.staff_id };
+    saveStaff();
+    loginMsg = '';
+    ui.view = 'pcs'; ui.sheet = null;
+    render();
+    sbPull();
+    toast('أهلاً ' + r.name + ' — ' + (ROLE_LABEL[r.role] || r.role));
+  } catch (e) {
+    loginMsg = 'مش قادر أوصل للسيرفر — اتأكد من النت وجرب تاني';
+    render();
+  }
+}
+
+async function doLogout(silent) {
+  const t = ME && ME.token;
+  ME = null; saveStaff(); ui.sheet = null; STAFF_LIST = [];
+  if (t) { try { await sbRpc('staff_logout', { p_token: t }); } catch (e) {} }
+  loginMsg = '';
+  render();
+  if (!silent) toast('خرجت من النظام');
+}
+
+async function verifyStaff() {
+  if (!ME) return;
+  try {
+    const m = await sbRpc('staff_me', {});
+    if (!m || !m.name) { await doLogout(true); toast('الجلسة انتهت — سجّل دخول تاني'); return; }
+    ME.role = m.role; ME.name = m.name; saveStaff();
+    if (ui.view === 'staff' && !can('staff')) ui.view = 'pcs';
+    render();
+  } catch (e) { /* الشبكة واقعة — نسيب الجلسة زي ما هي */ }
+}
+
+function onAuthFail() {
+  if (!ME) return;
+  doLogout(true);
+  toast('الجلسة انتهت — سجّل دخول تاني');
+}
+
+/* ---------- مسح الكارت بالكاميرا ---------- */
+let SCAN = null;
+async function openScan() {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+    toast('المتصفح ده مش بيدعم قراءة QR — اكتب رقم الكارت'); return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const wrap = document.createElement('div');
+    wrap.className = 'scan-box'; wrap.id = 'scan-box';
+    wrap.innerHTML = '<div class="bar"><span>وجّه الكارت جوه الإطار</span>' +
+      '<button class="btn sm ghost" onclick="closeScan()">إلغاء</button></div>' +
+      '<video id="scan-video" playsinline muted></video>';
+    document.body.appendChild(wrap);
+    const v = document.getElementById('scan-video');
+    v.srcObject = stream;
+    await v.play();
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    SCAN = { stream: stream, timer: setInterval(async () => {
+      try {
+        const codes = await det.detect(v);
+        if (codes && codes.length && codes[0].rawValue) {
+          const code = String(codes[0].rawValue).trim();
+          closeScan();
+          const el = document.getElementById('lg-card');
+          if (el) el.value = code;
+          const p = document.getElementById('lg-pin');
+          if (p) p.focus();
+          toast('اتقري الكارت — اكتب الرقم السري');
+        }
+      } catch (e) {}
+    }, 550) };
+  } catch (e) { toast('مش قادر أفتح الكاميرا'); }
+}
+function closeScan() {
+  if (SCAN) {
+    clearInterval(SCAN.timer);
+    try { SCAN.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    SCAN = null;
+  }
+  const b = document.getElementById('scan-box');
+  if (b) b.remove();
+}
+
+/* ---------- شاشة الدخول ---------- */
+function loginHTML() {
+  return `<div class="login"><div class="login-in">
+    <div class="logo">${svgBolt()}</div>
+    <h1>نيون سايبر</h1>
+    <p class="sub">ادخل بكارت الموظف — الصلاحيات بتتحدد من الكارت</p>
+    <div class="field"><label>رقم الكارت</label>
+      <input class="input card-code" id="lg-card" autocomplete="off" autocapitalize="characters" placeholder="NC-0000"
+        onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="field"><label>الرقم السري</label>
+      <input class="input pin-code" id="lg-pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••"
+        onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="btnrow"><button class="btn primary wide" id="lg-go" onclick="doLogin()">دخول</button></div>
+    <div class="btnrow"><button class="btn ghost wide" onclick="openScan()">امسح الكارت بالكاميرا</button></div>
+    ${loginMsg ? `<div class="err">${esc(loginMsg)}</div>` : ''}
+    <div class="demo-hint">نسخة تجريبية — كروت الدخول:<br>
+      <b>مدير:</b> NC-MGR-0001 · 1122<br>
+      <b>كاشير:</b> NC-CSH-0001 · 4455</div>
+    <p class="foot" style="margin-top:14px">شاشة الصالة للعرض من غير تسجيل دخول: <b style="color:var(--neon-2)">hall.html</b></p>
+  </div></div>`;
+}
+
+/* ---------- الموظفين (مدير) ---------- */
+function qrSVG(text) {
+  try {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2 });
+  } catch (e) { return ''; }
+}
+
+function newCard() {
+  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const a = L[Math.floor(Math.random() * L.length)] + L[Math.floor(Math.random() * L.length)] + L[Math.floor(Math.random() * L.length)];
+  const n = String(Math.floor(1000 + Math.random() * 9000));
+  return 'NC-' + a + '-' + n;
+}
+
+async function loadStaffList() {
+  if (!can('staff')) return;
+  try { const r = await sbRpc('staff_list', {}); STAFF_LIST = Array.isArray(r) ? r : []; } catch (e) { STAFF_LIST = []; }
+  render();
+}
+
+function setStaffRole(r) { ui.stRole = r; render(); }
+
+async function addStaff() {
+  if (!need('staff')) return;
+  const nameEl = document.getElementById('st-name');
+  const cardEl = document.getElementById('st-card');
+  const pinEl = document.getElementById('st-pin');
+  const name = nameEl ? nameEl.value.trim() : '';
+  const card = cardEl ? cardEl.value.trim() : '';
+  const pin = pinEl ? pinEl.value.trim() : '';
+  if (!name) { toast('اكتب اسم الموظف'); return; }
+  if (!card) { toast('اكتب رقم الكارت'); return; }
+  if (pin.length < 4) { toast('الرقم السري ٤ أرقام على الأقل'); return; }
+  try {
+    const r = await sbRpc('staff_add', { p_name: name, p_role: ui.stRole, p_card: card, p_pin: pin });
+    if (!r || !r.ok) {
+      toast(r && r.error === 'card_taken' ? 'رقم الكارت مستخدم قبل كده' : 'مش قادر أضيف الموظف');
+      return;
+    }
+    ui.stCard = '';
+    toast('اتضاف ' + name + ' — ' + (ROLE_LABEL[ui.stRole] || ''));
+    await loadStaffList();
+  } catch (e) { toast('السيرفر مش راضي يضيف — جرب تاني'); }
+}
+
+async function toggleStaff(id) {
+  if (!need('staff')) return;
+  try {
+    const r = await sbRpc('staff_toggle', { p_id: id });
+    if (r && r.ok) { toast(r.active ? 'اتفعّل' : 'اتوقف — وأي جلسة شغالة ليه اتقفلت'); await loadStaffList(); }
+    else toast('مش قادر أعدّل الموظف');
+  } catch (e) { toast('جرب تاني'); }
+}
+
+function showCard(id) { ui.sheet = { type: 'staffcard', id: id }; renderSheet(); }
+
+function staffCardSheet(id) {
+  const s = STAFF_LIST.find((x) => x.id === id);
+  if (!s) return '';
+  return sheetWrap(`
+    <div class="sheet-head"><h2>كارت الموظف</h2><span class="pill">${ROLE_LABEL[s.role] || s.role}</span><button class="x" onclick="closeSheet()">✕</button></div>
+    <div class="staff-card">
+      <div class="qr">${qrSVG(s.card_code)}</div>
+      <h3>${esc(s.name)}</h3>
+      <div class="role">${ROLE_LABEL[s.role] || s.role} · نيون سايبر</div>
+      <div class="code">${s.card_code}</div>
+    </div>
+    <p class="hint">صوّر الكارت ده أو اطبعه — الموظف بيمسحه من شاشة الدخول (أو بيكتب الرقم). الرقم السري بيتكتب مع الكارت.</p>
+    <div class="btnrow"><button class="btn ghost wide" onclick="closeSheet()">تم</button></div>`);
+}
+
+function staffView() {
+  if (!can('staff')) return `<div class="empty">الصفحة دي للمدير بس</div>`;
+  if (!ui.stCard) ui.stCard = newCard();
+  const rows = STAFF_LIST.length ? STAFF_LIST.map((s) => `
+    <div class="row">
+      <div class="ico">${s.role === 'manager' ? '🛡️' : '🎫'}</div>
+      <div class="txt"><b>${esc(s.name)}</b><span>${s.card_code} · ${ROLE_LABEL[s.role] || s.role}${s.active ? '' : ' · موقوف'}</span></div>
+      <button class="btn sm" onclick="showCard('${s.id}')">الكارت</button>
+      <button class="btn sm ${s.active ? 'danger' : 'ghost'}" onclick="toggleStaff('${s.id}')">${s.active ? 'إيقاف' : 'تفعيل'}</button>
+    </div>`).join('') : `<div class="empty">بيحمّل الموظفين…</div>`;
+
+  return `
+  <div class="stats">
+    <div class="stat on"><b>${STAFF_LIST.filter((x) => x.active && x.role === 'manager').length}</b><span>مدير</span></div>
+    <div class="stat"><b>${STAFF_LIST.filter((x) => x.active && x.role === 'cashier').length}</b><span>كاشير</span></div>
+    <div class="stat free"><b>${STAFF_LIST.length}</b><span>الإجمالي</span></div>
+    <div class="stat due"><b>${STAFF_LIST.filter((x) => !x.active).length}</b><span>موقوف</span></div>
+  </div>
+  <div class="sect"><h2>الموظفين والصلاحيات</h2><i class="ln"></i><span class="tag">${STAFF_LIST.length} مسجّل</span></div>
+  <div class="list">${rows}</div>
+  <div class="card" style="margin-top:12px">
+    <h3>إضافة موظف</h3>
+    <div class="field"><label>الاسم</label><input class="input" id="st-name" placeholder="اسم الموظف"></div>
+    <div class="field"><label>الصلاحية</label>
+      <div class="chips">
+        <button class="chip ${ui.stRole === 'cashier' ? 'on' : ''}" onclick="setStaffRole('cashier')">كاشير</button>
+        <button class="chip ${ui.stRole === 'manager' ? 'on' : ''}" onclick="setStaffRole('manager')">مدير</button>
+      </div></div>
+    <div class="field"><label>رقم الكارت</label><input class="input card-code" id="st-card" value="${ui.stCard}"></div>
+    <div class="field"><label>الرقم السري</label><input class="input pin-code" id="st-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></div>
+    <div class="btnrow"><button class="btn primary wide" onclick="addStaff()">أضف الموظف</button></div>
+    <p class="hint">الكارت بيطلع QR جاهز للطبع. الكاشير بيعمل جلسات وتحصيل وطلبات وشحن رصيد — المصروفات وإلغاء الجلسات وإدارة الموظفين للمدير بس.</p>
+  </div>`;
+}
+
+
 function sbHeaders(extra) {
   return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, extra || {});
 }
@@ -1786,7 +2092,9 @@ function sbHeaders(extra) {
 async function sbReq(path, opts) {
   const o = opts || {};
   const headers = sbHeaders(o.headers || {});
+  if (ME && ME.token) headers['x-staff-token'] = ME.token;
   const res = await fetch(SB_URL + '/rest/v1/' + path, Object.assign({}, o, { headers }));
+  if (res.status === 401 || res.status === 403) { onAuthFail(); throw new Error('HTTP ' + res.status + ' — الجلسة انتهت'); }
   if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 160));
   if (res.status === 204) return null;
   const txt = await res.text();
@@ -1825,7 +2133,7 @@ function sbRows() {
 
 /* ---------------- الرفع ---------------- */
 async function sbPush() {
-  if (!sync.ready || !sync.online) return;
+  if (!sync.ready || !sync.online || !ME) return;
   if (sync.pushing) { sync.dirty = true; return; }
   sync.pushing = true;
   try {
@@ -1956,7 +2264,7 @@ function setSyncBadge(ok) {
 let _saveLocal = save;
 save = function () {
   _saveLocal();
-  if (!sync.ready) return;
+  if (!sync.ready || !ME) return;
   clearTimeout(sync.pushTimer);
   sync.pushTimer = setTimeout(sbPush, 350);
 };
@@ -1980,7 +2288,7 @@ function syncStart() {
     } catch (e) { console.warn('realtime off:', e.message); }
   }
 
-  sbPull().then(() => { setInterval(() => { if (document.visibilityState === 'visible') sbPull(true); }, 15000); });
+  sbPull().then(() => { verifyStaff(); setInterval(() => { if (document.visibilityState === 'visible') sbPull(true); }, 15000); });
   window.addEventListener('online', () => { sync.online = true; sbPull(); });
   window.addEventListener('offline', () => setSyncBadge(false));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sbPull(true); });
@@ -2059,6 +2367,7 @@ function paintLive() {
 }
 
 function tick() {
+  if (!ME) return;
   const t = Date.now();
   let changed = false;
   let warnMsg = null;
@@ -2092,12 +2401,15 @@ function svgGrid() { return '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7
 function svgCup() { return '<svg viewBox="0 0 24 24"><path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8z"/><path d="M16 9h2.5a2.5 2.5 0 0 1 0 5H16"/><path d="M4 21h13"/></svg>'; }
 function svgUsers() { return '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.4 3.4 0 0 1 0 6.6M17.5 14.3c2.1.7 3.5 2.6 3.5 5.7"/></svg>'; }
 function svgCash() { return '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>'; }
+function svgBadge() { return '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="11" r="2.4"/><path d="M5.5 17c.7-1.9 2-2.8 3.5-2.8s2.8.9 3.5 2.8M15 9.5h4M15 13h4M15 16.5h2.5"/></svg>'; }
 function svgChart() { return '<svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/></svg>'; }
 
 /* ---------------- تشغيل ---------------- */
 load();
+loadStaff();
 render();
 if (typeof syncStart === 'function') syncStart();
+if (ME) verifyStaff();
 setInterval(tick, 1000);
 window.addEventListener('resize', () => { if (typeof resizeHall === 'function') resizeHall(); });
 
